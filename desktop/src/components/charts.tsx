@@ -53,7 +53,7 @@ export function CountUp({ value }: { value: number }) {
 
 /* ── Columns: change over time, or a distribution ────────────── */
 
-export interface Column { label: string; name?: string; value: number; onClick?: () => void }
+export interface Column { label: string; name?: string; value: number; onClick?: () => void; /** The same value, split into films and series. */ split?: [films: number, series: number]; /** Shown instead of the value and its unit. */ told?: string; /** Shown above the tallest column. */ top?: string }
 
 export function Columns({ data, unit, mark }: { data: Column[]; unit: [string, string]; mark?: { at: number; text: string } }) {
   const most = Math.max(1, ...data.map((d) => d.value));
@@ -61,12 +61,14 @@ export function Columns({ data, unit, mark }: { data: Column[]; unit: [string, s
     <div className="columns" style={{ "--count": data.length } as CSSProperties}>
       <div className="columns-plot">
         {data.map((d, i) => {
-          const Tag = d.onClick && d.value ? "button" : "div";
+          const Tag = d.onClick && d.value ? "button" : "div", told = d.told ?? plural(d.value, ...unit);
           return (
             <Tag key={d.label + i} type={Tag === "button" ? "button" : undefined} className="column" onClick={d.onClick} tabIndex={0}
-              aria-label={`${d.name ?? d.label}: ${plural(d.value, ...unit)}`} data-tip={`${plural(d.value, ...unit)}|${d.name ?? d.label}`}>
-              {d.value === most && <span className="column-value" style={{ bottom: `${(d.value / most) * 100}%` }}>{d.value}</span>}
-              <span className="column-bar" style={{ height: `${(d.value / most) * 100}%`, animationDelay: `${i * 22}ms` }} />
+              aria-label={`${d.name ?? d.label}: ${told}`} data-tip={`${told}|${d.name ?? d.label}`}>
+              {d.value === most && <span className="column-value" style={{ bottom: `${(d.value / most) * 100}%` }}>{d.top ?? d.value}</span>}
+              <span className="column-bar" data-split={d.split ? true : undefined} style={{ height: `${(d.value / most) * 100}%`, animationDelay: `${i * 22}ms` }}>
+                {d.split && <>{d.split[1] > 0 && <i data-tone="two" style={{ flexGrow: d.split[1] }} />}{d.split[0] > 0 && <i data-tone="one" style={{ flexGrow: d.split[0] }} />}</>}
+              </span>
             </Tag>
           );
         })}
@@ -99,7 +101,7 @@ export function Ranking({ data, unit, onPick }: { data: Array<{ name: string; co
 
 /* ── Heatmap: one square per day ─────────────────────────────── */
 
-export function Heatmap({ days, counts }: { days: Array<Day | null>; counts: Map<string | number, number> }) {
+export function Heatmap({ days, counts, tell }: { days: Array<Day | null>; counts: Map<string | number, number>; /** What was watched that day, in words. */ tell: (day: Day) => string }) {
   const weeks = Math.ceil(days.length / 7);
   const months: Array<{ week: number; label: string }> = [];
   days.forEach((day, i) => {
@@ -111,14 +113,14 @@ export function Heatmap({ days, counts }: { days: Array<Day | null>; counts: Map
   return (
     <div className="heat" style={{ "--weeks": weeks } as CSSProperties}>
       <div className="heat-months" aria-hidden>{months.map((m) => <span key={m.week} style={{ gridColumnStart: m.week + 1 }}>{m.label}</span>)}</div>
-      <div className="heat-days" role="img" aria-label={`Films were watched on ${plural(busy, "day")}`}>
+      <div className="heat-days" role="img" aria-label={`Something was watched on ${plural(busy, "day")}`}>
         {days.map((day, i) => {
           if (!day) return <i key={i} data-empty />;
           const count = counts.get(day) ?? 0;
-          return <i key={day} data-level={Math.min(4, count)} data-tip={`${count ? plural(count, "film") : "No films"}|${formatDay(day)}`} />;
+          return <i key={day} data-level={Math.min(4, count)} data-tip={`${count ? tell(day) : "Nothing"}|${formatDay(day)}`} />;
         })}
       </div>
-      <p className="heat-key" aria-hidden>1 film<i data-level={1} /><i data-level={2} /><i data-level={3} /><i data-level={4} />4 or more</p>
+      <p className="heat-key" aria-hidden>1<i data-level={1} /><i data-level={2} /><i data-level={3} /><i data-level={4} />4 or more</p>
     </div>
   );
 }

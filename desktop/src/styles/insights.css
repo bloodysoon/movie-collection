@@ -27,23 +27,35 @@
 .panel > header p { font-size: 13px; color: var(--label-2); }
 .panel-empty { display: grid; place-items: center; flex: 1; min-height: 120px; color: var(--label-2); text-align: center; }
 
-.spectrum { position: relative; justify-content: flex-end; height: clamp(300px, 27vw, 400px); padding: 0; overflow: hidden; isolation: isolate; color: #fff; }
-.spectrum-strips { position: absolute; inset: 0; z-index: -1; display: flex; background: #111; }
-.spectrum-strips button { flex: 1; min-width: 0; animation: strip .8s cubic-bezier(.16, 1, .3, 1) both; transform-origin: 50% 100%; transition: flex-grow var(--spring-smooth); }
-.spectrum-strips button:hover, .spectrum-strips button:focus-visible { flex-grow: 9; outline: none; }
-.spectrum-strips .poster { height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
-.spectrum-strips .poster::after { box-shadow: none; }
-/* A whole poster squeezed into a strip melts into its colours. */
-.spectrum-strips .poster { overflow: visible; }
-.spectrum-strips button { overflow: clip; }
-.spectrum-strips img { object-fit: fill; scale: 1.25 1.08; filter: blur(5px) saturate(1.25); }
-.spectrum-strips button:is(:hover, :focus-visible) img { object-fit: cover; scale: none; filter: none; }
-.spectrum-strips .poster-blank span { display: none; }
-@keyframes strip { from { transform: scaleY(0); opacity: 0; } }
-.spectrum-text { padding: 90px 30px 26px; pointer-events: none; background: linear-gradient(transparent, rgb(0 0 0 / .84)), linear-gradient(to right, rgb(0 0 0 / .55), transparent 70%); mask-image: linear-gradient(transparent, #000 90px); }
-.spectrum-text > p:last-child { max-width: 560px; font-size: 14.5px; color: rgb(255 255 255 / .84); }
-.spectrum-number { display: flex; align-items: baseline; gap: 12px; font-size: clamp(64px, 7.4vw, 108px); font-weight: 750; letter-spacing: -.05em; line-height: 1; margin-bottom: 8px; }
-.spectrum-number span { font-size: .32em; font-weight: 600; letter-spacing: -.02em; }
+.marquee { position: relative; justify-content: flex-end; height: clamp(320px, 27vw, 420px); padding: 0; overflow: hidden; isolation: isolate; color: #fff; background: radial-gradient(120% 140% at 0% 100%, #26262b, #0e0e10 62%); }
+.marquee-wall { position: absolute; inset: 0 0 0 24%; z-index: -1; mask-image: linear-gradient(to right, transparent 3%, rgb(0 0 0 / .5) 26%, #000 48%); }
+/* Tilted a little and larger than the panel, so no edge of the wall is ever seen. */
+.marquee-plane { --gap: 12px; position: absolute; top: 50%; right: -14px; height: 134%; display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: var(--gap); direction: rtl; transform: translateY(-50%) rotate(-6deg); }
+.marquee[data-rows="2"] .marquee-plane { grid-template-rows: repeat(2, minmax(0, 1fr)); height: 126%; }
+.marquee[data-rows="1"] .marquee-wall { left: 34%; mask-image: linear-gradient(to right, transparent, #000 30%); }
+.marquee[data-rows="1"] .marquee-plane { --gap: 16px; grid-template-rows: minmax(0, 1fr); height: 74%; right: 36px; transform: translateY(-50%); }
+.marquee-plane button { height: 100%; min-height: 0; border-radius: 12px; animation: hang .7s cubic-bezier(.16, 1, .3, 1) both; transition: transform var(--spring-snappy); }
+.marquee-plane .poster { width: auto; height: 100%; aspect-ratio: 2 / 3; border-radius: 12px; box-shadow: 0 10px 26px rgb(0 0 0 / .5); }
+.marquee-plane button:is(:hover, :focus-visible) { transform: scale(1.06); z-index: 1; }
+@keyframes hang { from { opacity: 0; translate: 0 26px; } }
+.marquee-text { width: min(46%, 480px); padding: 0 34px 30px; pointer-events: none; text-shadow: 0 1px 14px rgb(0 0 0 / .55); }
+.marquee-text > p:last-child { font-size: 15.5px; line-height: 1.45; text-wrap: balance; color: rgb(255 255 255 / .84); }
+.marquee-number { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; font-size: clamp(64px, 7.4vw, 108px); font-weight: 750; letter-spacing: -.05em; line-height: 1; }
+.marquee-number span { font-size: .32em; font-weight: 600; letter-spacing: -.02em; }
+
+.kinds { gap: 16px; padding: 10px 10px 20px; }
+.kinds-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.kinds-sides button { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 1px 14px; padding: 12px 16px 12px 12px; border-radius: 16px; text-align: left; transition: background-color var(--quick); }
+.kinds-sides button:hover { background: var(--fill); }
+.kinds-icon { grid-row: 1 / 3; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; color: #fff; }
+.kinds-icon svg { width: 27px; height: 27px; }
+.kinds-name { display: flex; align-items: center; gap: 5px; font-size: 17px; font-weight: 650; letter-spacing: -.015em; }
+.kinds-name svg { width: 12px; height: 12px; color: var(--label-3); transition: transform var(--spring-snappy); }
+.kinds-sides button:hover .kinds-name svg { transform: translateX(3px); }
+.kinds-hours { grid-column: 3; grid-row: 1 / 3; display: grid; justify-items: end; font-size: 29px; font-weight: 700; letter-spacing: -.035em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kinds-hours small { font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: var(--label-2); }
+.kinds-what { grid-column: 2; align-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--label-2); }
+.kinds .split-bar { height: 10px; margin: 0 12px; }
 
 .tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
 .tile { grid-column: auto; padding: 16px 18px; }
@@ -61,10 +73,13 @@
 .column { position: relative; display: flex; align-items: flex-end; justify-content: center; border-radius: 8px 8px 0 0; }
 .column:focus-visible { outline-offset: -2px; }
 .column-bar { width: min(24px, 62%); border-radius: 4px 4px 0 0; background: var(--chart); transform-origin: 50% 100%; animation: grow-up .7s cubic-bezier(.16, 1, .3, 1) both; transition: filter var(--quick); }
+.column-bar[data-split] { display: flex; flex-direction: column; gap: 2px; background: none; overflow: hidden; }
+.column-bar[data-split] i { flex: 1 0 0; min-height: 2px; }
 .column:hover .column-bar { filter: brightness(1.18); }
 .column-value { position: absolute; margin-bottom: 4px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .columns-axis { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); padding-top: 7px; font-size: 12px; color: var(--label-2); text-align: center; font-variant-numeric: tabular-nums; }
 .columns-axis span { overflow: hidden; white-space: nowrap; }
+.columns-plot:has(.columns-mark) { padding-top: 44px; }
 .columns-mark { position: absolute; top: 0; bottom: 0; border-left: 1.5px dashed var(--label-2); pointer-events: none; }
 .columns-mark small { position: absolute; top: -4px; right: 7px; font-size: 12.5px; color: var(--label-2); white-space: nowrap; }
 
@@ -158,7 +173,7 @@
 
 @media (max-width: 1180px) {
   .panel { grid-column: span 6; }
-  .panel:is(.spectrum, .is-wide, :has(.heat, .gaps, .records)) { grid-column: 1 / -1; }
+  .panel:is(.marquee, .kinds, .is-wide, :has(.heat, .gaps, .records)) { grid-column: 1 / -1; }
   .tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
   .tile { grid-column: auto; padding: 14px; }
   .tile dt { font-size: 12.5px; }

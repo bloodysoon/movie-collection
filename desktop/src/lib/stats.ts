@@ -6,7 +6,7 @@ import type { Viewing } from "~/state/timeline";
 export const minutesOf = (movie: Movie) => parseInt(movie.runtime ?? "", 10) || 0;
 export const imdbOf = (movie: Movie) => Number(movie.imdb_rating) || null;
 export const oscarsOf = (movie: Movie) => Number(movie.awards?.match(/Won (\d+) Oscar/)?.[1] ?? 0);
-export const totalMinutes = (viewings: Viewing[]) => viewings.reduce((sum, v) => sum + minutesOf(v.movie), 0);
+export const totalMinutes = (viewings: Viewing[]) => viewings.reduce((sum, v) => sum + v.minutes, 0);
 
 /** 5,000 minutes as "83h"; less than an hour stays in minutes. */
 export const hours = (minutes: number) => (minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60).toLocaleString("en-US")}h`);
@@ -37,7 +37,7 @@ export const countBy = <T,>(items: T[], key: (item: T) => string | number) => {
   return counts;
 };
 
-/** The longest run of weeks in a row with at least one film. */
+/** The longest run of weeks in a row with at least one viewing. */
 export function longestStreak(viewings: Viewing[]) {
   const weeks = [...new Set(viewings.map((v) => (dayNumber(v.day) - weekday(v.day)) / 7))].sort((a, b) => a - b);
   let best = 0, run = 0;

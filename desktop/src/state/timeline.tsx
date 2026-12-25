@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { useWatchLog, WatchLogProvider, type Library } from "@/timeline";
+import type { Movie } from "@/types/movie";
 import { useLibrary } from "~/state/library";
 import { go } from "~/state/nav";
 import { openSpotlight, toast } from "~/state/ui";
@@ -20,9 +21,9 @@ export function TimelineProvider({ userId, children }: { userId: string; childre
   return <WatchLogProvider library={library}>{children}</WatchLogProvider>;
 }
 
-/** Films only, newest first. */
-export function useFilmLog() {
-  const { viewings, active } = useWatchLog();
-  return useMemo(() => ({ viewings: viewings.filter((v) => !v.episode).reverse(), watching: active.length }), [viewings, active]);
+/** Everything that was watched, newest first. */
+export function useHistory() {
+  const { viewings, active, seasonsOf } = useWatchLog();
+  return useMemo(() => ({ viewings: [...viewings].reverse(), active, isSeries: (movie: Movie) => seasonsOf(movie.id) !== null }), [viewings, active, seasonsOf]);
 }
 export type { Viewing } from "@/timeline/types";
