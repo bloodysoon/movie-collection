@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Menu } from "@base-ui/react/menu";
 import {
-  ArrowUpRight, BookmarkSimple, Check, CheckCircle, Copy, Heart, PaperPlaneTilt, PencilSimple,
-  ThumbsDown, ThumbsUp, Trash, WarningCircle,
+  ArrowUpRight, BookmarkSimple, CalendarPlus, Check, CheckCircle, Copy, Heart, PauseCircle, PlayCircle, PaperPlaneTilt, PencilSimple,
+  ThumbsDown, ThumbsUp, Trash, WarningCircle, XCircle,
 } from "@phosphor-icons/react";
 import { supabase } from "@/lib/supabase";
+import { openLog, useWatchLog } from "@/timeline";
 import type { Movie } from "@/types/movie";
 import { Avatar, Empty, Sheet, Spinner } from "~/components/controls";
 import { cx, imdbUrl, plural } from "~/lib/util";
@@ -19,10 +20,12 @@ import { confirm, confirmation, editor, movieMenu, recommend, share, toast, toas
 export function useDeleteMovie() {
   const { remove } = useLibrary();
   const { movie: open } = useNavigation();
+  const { viewings } = useWatchLog();
   return async (movie: Movie) => {
+    const logged = viewings.filter((v) => v.movie.id === movie.id && v.entryId !== undefined).length;
     const ok = await confirm({
       title: `Delete “${movie.title}”?`,
-      body: "It will be removed from your collection along with your rating and notes. You can’t undo this.",
+      body: `It will be removed from your collection along with your rating and notes${logged ? `, and ${logged === 1 ? "its viewing" : `its ${logged} viewings`} from your timeline` : ""}. You can’t undo this.`,
       action: "Delete",
     });
     if (ok && (await remove(movie)) && open?.route.id === movie.id) back();
@@ -32,6 +35,7 @@ export function useDeleteMovie() {
 export function MovieMenu() {
   const target = movieMenu.use();
   const { movies, update } = useLibrary();
+  const { statusOf, seasonsOf, start, complete, watched, pause, plan } = useWatchLog();
   const deleteMovie = useDeleteMovie();
   // Keep the last target so the menu has content while it fades out.
   const last = useRef(target);
@@ -41,7 +45,7 @@ export function MovieMenu() {
   if (!movie || !anchor) return null;
 
   const imdb = imdbUrl(movie.imdb_id);
-  const status = (value: Movie["status"]) => () => { if (movie.status !== value) void update(movie.id, { status: value }); };
+  const status = statusOf(movie), on = status === "watching" || status === "rewatching", series = seasonsOf(movie.id) !== null;
   const opinion = (value: boolean) => () => void update(movie.id, { liked: movie.liked === value ? null : value });
 
   return (
@@ -54,12 +58,14 @@ export function MovieMenu() {
           anchor={{ getBoundingClientRect: () => DOMRect.fromRect({ x: anchor.x, y: anchor.y, width: 0, height: 0 }) }}
         >
           <Menu.Popup className="menu" aria-label={`Actions for ${movie.title}`}>
-            <Menu.Item className="menu-item" onClick={status("watchlist")}>
-              <BookmarkSimple />Watchlist{movie.status === "watchlist" && <Check className="menu-end" weight="bold" />}
-            </Menu.Item>
-            <Menu.Item className="menu-item" onClick={status("watched")}>
-              <CheckCircle />Watched{movie.status === "watched" && <Check className="menu-end" weight="bold" />}
-            </Menu.Item>
+            {on
+              ? <Menu.Item className="menu-item" onClick={() => void complete(movie)}><CheckCircle />{series ? "Episode Completed" : "Completed"}</Menu.Item>
+              : <Menu.Item className="menu-item" onClick={() => void start(movie)}><PlayCircle />{status === "completed" ? "Watch Again" : status === "on_hold" ? "Continue Watching" : "Start Watching"}</Menu.Item>}
+            {!on && !series && <Menu.Item className="menu-item" onClick={() => void watched(movie)}><CheckCircle />{status === "completed" ? "Watched Again Today" : "Watched"}</Menu.Item>}
+            <Menu.Item className="menu-item" onClick={() => openLog({ movie })}><CalendarPlus />Log a Viewing…</Menu.Item>
+            {status !== "planned" && <Menu.Item className="menu-item" onClick={() => void plan(movie)}><BookmarkSimple />Back to Watchlist</Menu.Item>}
+            {status !== "completed" && status !== "on_hold" && <Menu.Item className="menu-item" onClick={() => void pause(movie, "on_hold")}><PauseCircle />Put on Hold</Menu.Item>}
+            {status !== "completed" && status !== "dropped" && <Menu.Item className="menu-item" onClick={() => void pause(movie, "dropped")}><XCircle />Drop</Menu.Item>}
             <Menu.Separator className="menu-separator" />
             <Menu.Item className="menu-item" onClick={() => void update(movie.id, { is_favorite: !movie.is_favorite })}>
               <Heart weight={movie.is_favorite ? "fill" : "regular"} />{movie.is_favorite ? "Remove from Favorites" : "Add to Favorites"}

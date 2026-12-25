@@ -1,30 +1,20 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Movie, MovieFormData } from "@/types/movie";
+import { onPulled } from "~/lib/sync";
 import { toast } from "~/state/ui";
 
-const PAGE = 1000; // Supabase returns at most this many rows per request
-const cacheKey = (userId: string) => `mc:movies:${userId}`;
-
-function readCache(userId: string): Movie[] | null {
-  try {
-    return JSON.parse(localStorage.getItem(cacheKey(userId)) ?? "null");
-  } catch {
-    return null;
-  }
-}
-
-export const clearLibraryCache = (userId: string) => localStorage.removeItem(cacheKey(userId));
-
+const PAGE = 1000;
 interface Library {
   movies: Movie[];
   loading: boolean;
   failed: boolean;
   refresh: () => Promise<void>;
-  /** Applies at once and rolls back if the server refuses. */
+  /** Applies at once and rolls back if it can't be saved. */
   update: (id: number, changes: Partial<Movie>) => Promise<boolean>;
   remove: (movie: Movie) => Promise<boolean>;
-  add: (data: MovieFormData) => Promise<{ movie?: Movie; error?: string }>;
+  /** `said` replaces the usual message; null keeps quiet. */
+  add: (data: MovieFormData, said?: string | null) => Promise<{ movie?: Movie; error?: string }>;
 }
 
 const LibraryContext = createContext<Library | null>(null);
@@ -53,13 +43,11 @@ const toRow = (data: MovieFormData) => ({
   imdb_rating: clean(data.imdb_rating),
 });
 
-/** Mounted once per signed-in user (keyed by id), so state never leaks between accounts. */
+/** Mounted once per open library (keyed by id), so state never leaks between accounts. */
 export function LibraryProvider({ userId, children }: { userId: string; children: ReactNode }) {
-  const [cached] = useState(() => readCache(userId));
-  const [movies, setMovies] = useState<Movie[]>(cached ?? []);
-  const [loading, setLoading] = useState(!cached);
+  const [movies, setMovies] = useState<Movie[]>([]);
+  const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const loadedAt = useRef(0);
   const writes = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -77,35 +65,17 @@ export function LibraryProvider({ userId, children }: { userId: string; children
       rows.push(...(data as Movie[]));
       if (data.length < PAGE) break;
     }
-    loadedAt.current = Date.now();
     setFailed(false);
     setLoading(false);
     // A change made while this was in flight is newer than the response.
     if (writes.current === writesBefore) setMovies(rows);
   }, [userId]);
 
+  // Films from the website and other computers arrive through the account.
   useEffect(() => {
     void refresh();
-    const onFocus = () => { if (Date.now() - loadedAt.current > 60_000) void refresh(); };
-    window.addEventListener("focus", onFocus);
-    window.addEventListener("online", onFocus);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener("online", onFocus);
-    };
+    return onPulled(() => void refresh());
   }, [refresh]);
-
-  useEffect(() => {
-    if (loading) return;
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(cacheKey(userId), JSON.stringify(movies));
-      } catch {
-        clearLibraryCache(userId); // over quota: just start without a cache next time
-      }
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [movies, loading, userId]);
 
   const latest = useRef(movies);
   latest.current = movies;
@@ -143,7 +113,7 @@ export function LibraryProvider({ userId, children }: { userId: string; children
     return true;
   }, [userId]);
 
-  const add = useCallback(async (data: MovieFormData) => {
+  const add = useCallback(async (data: MovieFormData, said?: string | null) => {
     writes.current++;
     const { data: row, error } = await supabase
       .from("movies").insert({ user_id: userId, ...toRow(data) }).select("*").single();
@@ -151,12 +121,12 @@ export function LibraryProvider({ userId, children }: { userId: string; children
       console.error("Could not add movie:", error);
       return {
         error: error.code === "23505"
-          ? "This movie is already in a collection, so it can’t be added again."
-          : "Couldn’t add this movie. Check your connection and try again.",
+          ? "This movie is already in your collection."
+          : "Couldn’t add this movie. Try again.",
       };
     }
     setMovies((list) => [...list, row as Movie]);
-    toast(`${data.title.trim()} added to ${data.status === "watched" ? "Watched" : "Watchlist"}`);
+    if (said !== null) toast(said ?? `${data.title.trim()} added to ${data.status === "watched" ? "Watched" : "Watchlist"}`);
     return { movie: row as Movie };
   }, [userId]);
 

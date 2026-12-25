@@ -40,7 +40,11 @@ export default defineConfig(({ mode }) => {
     base: "./",
     plugins: [react(), contentSecurityPolicy(env.NEXT_PUBLIC_SUPABASE_URL)],
     resolve: {
-      alias: { "@": path.join(repo, "src"), "~": path.join(root, "src") },
+      alias: {
+        // The shared code reads and writes the library on this computer.
+        "@/lib/supabase": path.join(root, "src/lib/supabase.ts"),
+        "@": path.join(repo, "src"), "~": path.join(root, "src"),
+      },
       // Files shared with the website must use this package's copies.
       dedupe: ["react", "react-dom", "@supabase/supabase-js"],
     },

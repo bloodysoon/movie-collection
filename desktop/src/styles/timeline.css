@@ -1,0 +1,23 @@
+/* This app's colours for the timeline it shares with the website. */
+:root {
+  --ct-font: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --ct-bg: var(--bg); --ct-label: var(--label); --ct-label-2: var(--label-2); --ct-label-3: var(--label-3); --ct-line: var(--hairline);
+  --ct-fill: var(--fill); --ct-fill-2: var(--fill-hover); --ct-thumb: var(--thumb);
+  --ct-accent: var(--accent); --ct-accent-fill: var(--accent-fill); --ct-chart: var(--chart); --ct-heat: var(--chart);
+  --ct-main: var(--primary); --ct-on-main: var(--on-primary); --ct-danger: light-dark(#c9252d, #e5484d);
+  --ct-pop: light-dark(#fcfcfd, #242428); --ct-shade: light-dark(rgb(0 0 0 / .22), rgb(0 0 0 / .55));
+}
+.ct button, .ct .ct-ideas button { cursor: default; }
+.timeline-screen { position: fixed; inset: 0; padding: 34px 0 0 calc(var(--sidebar) + 10px); }
+.timeline-screen .ct-timeline { --ct-gutter: var(--gutter); }
+.timeline-screen .ct-blank { background: none; }
+
+/* On a film's page */
+.movie-info .ct-acts { align-items: center; }
+.movie-info .ct .ct-btn, .movie-info .ct-acts .ct-btn { height: 38px; padding: 0 17px; border-radius: 19px; }
+.movie-episodes { max-width: calc(var(--inset) + 860px); padding: 0 calc(var(--gutter) + 12px) 0 var(--inset); animation: rise .6s cubic-bezier(.16, 1, .3, 1) .16s both; }
+.movie-episodes:not(:empty) { padding-bottom: 34px; }
+.movie[data-closing] .movie-episodes { animation: vanish .18s ease-in forwards; }
+
+/* Messages stay above the zoom bar */
+body:has(.timeline-screen:not([inert])) .toasts { bottom: 82px; }

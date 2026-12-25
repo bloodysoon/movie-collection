@@ -1,16 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, BookmarkSimple, CheckCircle, DotsThree, Heart, PaperPlaneTilt, Star, ThumbsDown, ThumbsUp } from "@phosphor-icons/react";
+import { ArrowUpRight, DotsThree, Heart, PaperPlaneTilt, Star, ThumbsDown, ThumbsUp } from "@phosphor-icons/react";
+import { WatchEpisodes, WatchStatus, WatchTimes, useWatchLog } from "@/timeline";
 import type { Movie } from "@/types/movie";
-import { Rating, Segmented } from "~/components/controls";
+import { Rating } from "~/components/controls";
 import { Poster } from "~/components/Poster";
 import { PosterCard } from "~/components/PosterCard";
 import { Scroller } from "~/components/Scroller";
 import { Shelf } from "~/components/Shelf";
+
 import { reducedMotion, SPRING } from "~/lib/motion";
 import { cx, imdbUrl, known, splitList } from "~/lib/util";
 import { useLibrary } from "~/state/library";
 import { back, go, recall, remember, useNavigation } from "~/state/nav";
 import { ambient, movieMenu, recommend } from "~/state/ui";
+
 
 interface Shown { key: number; id: number; origin?: string }
 
@@ -55,6 +58,7 @@ function MovieScreen({ entryKey, movie, origin, closing, onCover, onClosed }: {
   onCover: (covered: boolean) => void; onClosed: () => void;
 }) {
   const { movies, update } = useLibrary();
+  const { viewings, seasonsOf } = useWatchLog();
   const layer = useRef<HTMLDivElement>(null);
   const poster = useRef<HTMLDivElement>(null);
   const flight = useRef<Animation>(undefined);
@@ -118,6 +122,7 @@ function MovieScreen({ entryKey, movie, origin, closing, onCover, onClosed }: {
   const imdb = imdbUrl(movie.imdb_id);
   const genres = splitList(movie.genre);
   const watched = movie.status === "watched";
+  const seen = seasonsOf(movie.id) === null && viewings.some((v) => v.movie.id === movie.id);
   const facts = [
     ["Director", splitList(movie.director)],
     ["Cast", splitList(movie.actors)],
@@ -157,16 +162,8 @@ function MovieScreen({ entryKey, movie, origin, closing, onCover, onClosed }: {
             ))}
           </p>
 
-          <div className="movie-actions">
-            <Segmented
-              label="List"
-              value={watched ? "watched" : "watchlist"}
-              options={[
-                { value: "watchlist", label: "Watchlist", icon: <BookmarkSimple weight={watched ? "regular" : "fill"} /> },
-                { value: "watched", label: "Watched", icon: <CheckCircle weight={watched ? "fill" : "regular"} /> },
-              ]}
-              onChange={(status) => void update(movie.id, { status })}
-            />
+          <WatchStatus movie={movie} menu={false}>
+
             <button type="button" className={cx("round-button is-large", movie.is_favorite && "is-favorite")} aria-pressed={movie.is_favorite}
               aria-label="Favorite" title="Favorite" onClick={() => void update(movie.id, { is_favorite: !movie.is_favorite })}>
               <Heart weight={movie.is_favorite ? "fill" : "bold"} />
@@ -178,7 +175,7 @@ function MovieScreen({ entryKey, movie, origin, closing, onCover, onClosed }: {
               onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); movieMenu.set({ id: movie.id, anchor: { x: box.left, y: box.bottom + 8, align: "start" } }); }}>
               <DotsThree weight="bold" />
             </button>
-          </div>
+          </WatchStatus>
 
           {known(movie.plot) && <p className="movie-plot">{movie.plot}</p>}
 
@@ -211,9 +208,11 @@ function MovieScreen({ entryKey, movie, origin, closing, onCover, onClosed }: {
         </div>
       </div>
 
+      <div className="movie-episodes"><WatchEpisodes movie={movie} /></div>
       <div className="movie-more">
         <Notes movie={movie} />
         <dl className="credits">
+          {seen && <div><dt>Watched</dt><dd><WatchTimes movie={movie} /></dd></div>}
           {facts.map(([label, names]) => names.length > 0 && (
             <div key={label}>
               <dt>{label}</dt>

@@ -1,5 +1,6 @@
 import { memo, useRef, type MouseEvent, type PointerEvent } from "react";
-import { CheckCircle, DotsThree, Heart, Star, ThumbsDown, ThumbsUp } from "@phosphor-icons/react";
+import { CheckCircle, DotsThree, Heart, PauseCircle, PlayCircle, Star, ThumbsDown, ThumbsUp } from "@phosphor-icons/react";
+import { useWatchLog } from "@/timeline";
 import type { Movie } from "@/types/movie";
 import { Poster } from "~/components/Poster";
 import { reducedMotion } from "~/lib/motion";
@@ -7,6 +8,7 @@ import { cx } from "~/lib/util";
 import { go } from "~/state/nav";
 import { scoreOf, useLibrary } from "~/state/library";
 import { ambient, movieMenu } from "~/state/ui";
+
 
 interface PosterCardProps {
   movie: Movie;
@@ -19,6 +21,7 @@ interface PosterCardProps {
 
 export const PosterCard = memo(function PosterCard({ movie, width, place, lightsRoom }: PosterCardProps) {
   const { update } = useLibrary();
+  const status = useWatchLog().statusOf(movie);
   const card = useRef<HTMLDivElement>(null);
   const dwell = useRef<ReturnType<typeof setTimeout>>(undefined);
   const origin = `${place}:${movie.id}`;
@@ -91,6 +94,8 @@ export const PosterCard = memo(function PosterCard({ movie, width, place, lights
             {movie.is_favorite && <Heart weight="fill" className="tone-favorite" aria-label="Favorite" />}
             {movie.liked === true && <ThumbsUp weight="fill" aria-label="Liked" />}
             {movie.liked === false && <ThumbsDown weight="fill" aria-label="Disliked" />}
+            {(status === "watching" || status === "rewatching") && <PlayCircle weight="fill" className="tone-accent" aria-label="Watching" />}
+            {status === "on_hold" && <PauseCircle weight="fill" aria-label="On hold" />}
             {movie.status === "watched" && <CheckCircle weight="fill" className="tone-watched" aria-label="Watched" />}
           </span>
         </p>

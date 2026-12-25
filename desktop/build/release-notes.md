@@ -1,0 +1,10 @@
+- Your library now lives on this computer: it opens without internet or an account, with daily backups and copies you can restore
+- Log any film or series, even one that isn’t in your collection: it is found on IMDb and added for you
+- Update checks say plainly when nothing has been published yet
+- Timeline: your whole viewing history as a wall of posters, a cinema map, a calendar, activity and statistics
+- Zoom from all years down to the hours of one day; filter by genre, franchise, year, rating or status
+- Start watching and Completed save the date and time for you; every rewatch is kept separately
+- Series: seasons, episodes and the next one to watch
+- Dashboard: hours, streaks, genres, people, ratings and records
+- Settings: updates install in one click, and animations can be on even when Windows has them off
+- Calmer sign-in screen

@@ -1,6 +1,8 @@
-const { app, BrowserWindow, Menu, ipcMain, nativeTheme, protocol, screen, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, protocol, screen, session, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
+const { openLibrary } = require("./database.cjs");
+const { startUpdates } = require("./updates.cjs");
 
 const DEV_URL = !app.isPackaged ? process.env.MC_DEV_URL : undefined;
 const DIST = (!app.isPackaged && process.env.MC_DIST) || path.join(__dirname, "..", "dist");
@@ -61,11 +63,19 @@ function visibleBounds(bounds) {
 /* ── Window ──────────────────────────────────────────────────── */
 
 let win = null;
+// The sign-in picture is dark in both themes, so the caption buttons on it stay white.
+let overPicture = false;
 
-const chrome = () =>
-  nativeTheme.shouldUseDarkColors
-    ? { background: "#111113", symbols: "#ffffff" }
-    : { background: "#f5f5f7", symbols: "#1d1d1f" };
+const chrome = () => {
+  const dark = nativeTheme.shouldUseDarkColors;
+  return { background: dark ? "#111113" : "#f5f5f7", symbols: dark || overPicture ? "#ffffff" : "#1d1d1f" };
+};
+
+function paintChrome() {
+  const colors = chrome();
+  win?.setBackgroundColor(colors.background);
+  win?.setTitleBarOverlay({ color: "#00000000", symbolColor: colors.symbols, height: TITLEBAR_HEIGHT });
+}
 
 function openExternal(url) {
   try {
@@ -146,6 +156,52 @@ function createWindow() {
   void win.loadURL(DEV_URL ?? "app://movies/index.html");
 }
 
+/* ── The library on this computer ────────────────────────────── */
+
+const LIBRARY_FILES = [{ name: "Movie Collection library", extensions: ["db"] }];
+
+function startLibrary() {
+  const library = openLibrary(app.getPath("userData"));
+  app.on("will-quit", () => library.close());
+
+  ipcMain.handle("library:ask", (_event, question) => library.ask(question));
+  ipcMain.handle("library:pull", (_event, userId, cloud) => library.pull(userId, cloud));
+  ipcMain.handle("library:pushed", (_event, change) => library.pushed(change));
+  ipcMain.handle("library:profile", () => library.profile());
+  ipcMain.handle("library:open", (_event, profile) => library.openProfile(profile));
+  ipcMain.handle("library:close", () => library.closeProfile());
+  ipcMain.handle("library:summary", () => library.summary());
+  ipcMain.handle("library:recovered", () => library.recovered());
+  ipcMain.on("library:show", () => shell.showItemInFolder(library.summary().file));
+
+  ipcMain.handle("library:save-copy", async () => {
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      title: "Save a copy of your library", filters: LIBRARY_FILES,
+      defaultPath: path.join(app.getPath("documents"), `Movie Collection ${new Date().toLocaleDateString("sv")}.db`),
+    });
+    if (canceled || !filePath) return "canceled";
+    try {
+      if (path.resolve(filePath) === path.resolve(library.summary().file)) return "failed";
+      library.saveCopy(filePath);
+      return "saved";
+    } catch (error) {
+      console.error("Could not save a copy:", error);
+      return "failed";
+    }
+  });
+
+  ipcMain.handle("library:restore", async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: "Open a saved library", filters: LIBRARY_FILES, properties: ["openFile"] });
+    if (canceled || !filePaths[0]) return "canceled";
+    try {
+      return library.restore(filePaths[0]) ? "restored" : "wrong";
+    } catch (error) {
+      console.error("Could not restore the library:", error);
+      return "failed";
+    }
+  });
+}
+
 /* ── App lifecycle ───────────────────────────────────────────── */
 
 if (!app.requestSingleInstanceLock()) {
@@ -180,10 +236,10 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowed.has(permission)));
     session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed.has(permission));
 
-    nativeTheme.on("updated", () => {
-      const colors = chrome();
-      win?.setBackgroundColor(colors.background);
-      win?.setTitleBarOverlay({ color: "#00000000", symbolColor: colors.symbols, height: TITLEBAR_HEIGHT });
+    nativeTheme.on("updated", paintChrome);
+    ipcMain.on("window:over-picture", (_event, value) => {
+      overPicture = value === true;
+      paintChrome();
     });
 
     ipcMain.handle("theme:get", () => nativeTheme.themeSource);
@@ -198,6 +254,15 @@ if (!app.requestSingleInstanceLock()) {
       win?.focus();
     });
 
+    try {
+      startLibrary();
+    } catch (error) {
+      console.error("Could not open the library:", error);
+      dialog.showErrorBox("Your library couldn’t be opened", `Nothing was deleted. Check that the disk isn’t full and that this folder can be written to, then start the app again.\n\n${app.getPath("userData")}\n\n${error.message}`);
+      app.quit();
+      return;
+    }
+    startUpdates(() => win);
     createWindow();
   });
 

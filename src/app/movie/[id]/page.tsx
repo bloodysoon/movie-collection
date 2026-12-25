@@ -8,7 +8,8 @@ import { useAuth } from "@/contexts/auth-context";
 import { useMovieCollection } from "@/contexts/movie-collection-context";
 import { supabase } from "@/lib/supabase";
 import { RecommendButton } from "@/components/recommend-button";
-import type { Movie, MovieStatus } from "@/types/movie";
+import { useWatchLog, WatchEpisodes, WatchStatus, WatchTimes } from "@/timeline";
+import type { Movie } from "@/types/movie";
 
 const sectionClass =
   "min-w-0 rounded-2xl border border-[#354052] bg-[#1A2230] p-4 sm:p-6";
@@ -103,9 +104,8 @@ function MoviePageContent() {
 }
 
 function EditableMovieDetails({ movie, userId }: { movie: Movie; userId: string }) {
-  const [status, setStatus] = useState<MovieStatus>(movie.status);
   const [favorite, setFavorite] = useState(Boolean(movie.is_favorite));
-  const [liked, setLiked] = useState<boolean | null>(movie.liked ?? null);
+  const { liked = null, status } = movie;
   const [notes, setNotes] = useState(movie.notes ?? "");
   const [savingSetting, setSavingSetting] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
@@ -115,32 +115,22 @@ function EditableMovieDetails({ movie, userId }: { movie: Movie; userId: string 
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const router = useRouter();
-  const { refreshMovies } = useMovieCollection();
+  const { refreshMovies, updateMovie } = useMovieCollection();
+  const series = useWatchLog().seasonsOf(movie.id) !== null;
 
-  async function saveSetting(field: "status" | "is_favorite", value: MovieStatus | boolean) {
+  async function toggleFavorite() {
     if (savingSetting) return;
-    const previousStatus = status;
-    const previousFavorite = favorite;
-    const previousLiked = liked;
-    if (field === "status") {
-      setStatus(value as MovieStatus);
-      // clear liked opinion when moving back to watchlist
-      if (value === "watchlist") setLiked(null);
-    } else {
-      setFavorite(value as boolean);
-    }
+    const next = !favorite;
+    setFavorite(next);
     setSavingSetting(true);
     setMessage("");
     try {
-      const updates: Record<string, unknown> = { [field]: value };
-      if (field === "status" && value === "watchlist") updates.liked = null;
-      const { error } = await supabase.from("movies").update(updates).eq("id", movie.id).eq("user_id", userId);
+      const { error } = await supabase.from("movies").update({ is_favorite: next }).eq("id", movie.id).eq("user_id", userId);
       if (error) throw error;
+      updateMovie(movie.id, { is_favorite: next });
     } catch (error) {
       console.error("Update movie failed:", error);
-      setStatus(previousStatus);
-      setFavorite(previousFavorite);
-      setLiked(previousLiked);
+      setFavorite(!next);
       setMessage("Could not save changes. Please try again.");
     } finally {
       setSavingSetting(false);
@@ -150,7 +140,7 @@ function EditableMovieDetails({ movie, userId }: { movie: Movie; userId: string 
   async function handleLikedChange(next: boolean | null) {
     if (savingSetting) return;
     const prev = liked;
-    setLiked(next);
+    updateMovie(movie.id, { liked: next });
     setSavingSetting(true);
     setMessage("");
     try {
@@ -158,7 +148,7 @@ function EditableMovieDetails({ movie, userId }: { movie: Movie; userId: string 
       if (error) throw error;
     } catch (error) {
       console.error("Update liked failed:", error);
-      setLiked(prev);
+      updateMovie(movie.id, { liked: prev });
       setMessage("Could not save changes. Please try again.");
     } finally {
       setSavingSetting(false);
@@ -221,7 +211,7 @@ function EditableMovieDetails({ movie, userId }: { movie: Movie; userId: string 
           <div className="min-w-0 space-y-5">
             <section className={sectionClass}>
               <div className="mb-5 border-b border-[#354052] pb-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B49A70]">Movie Information</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B49A70]">{series ? "Series" : "Movie"} Information</p>
                 <h1 className="mt-1 break-words text-xl font-semibold text-[#F4EDE2] sm:text-2xl">{movie.title}</h1>
               </div>
               <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -253,31 +243,8 @@ function EditableMovieDetails({ movie, userId }: { movie: Movie; userId: string 
 
             <section className={sectionClass}>
               <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B49A70]">Collection</p>
-              <p className={labelClass}>Status</p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {([
-                  { value: "watchlist", label: "Watchlist", hint: "Watch later" },
-                  { value: "watched", label: "Watched", hint: "Already seen" },
-                ] as const).map((option) => {
-                  const selected = status === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      disabled={savingSetting}
-                      aria-pressed={selected}
-                      onClick={() => void saveSetting("status", option.value)}
-                      className={`rounded-xl border px-4 py-3 text-left transition-colors ${selected ? "border-[#B49A70] bg-[#74603D]/20" : "border-[#354052] bg-[#242D3C] hover:border-[#526078]"}`}
-                    >
-                      <span className="flex items-center justify-between gap-2 text-sm font-semibold">
-                        {option.label}
-                        {selected && <Check className="h-4 w-4 text-[#B49A70]" />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <button type="button" disabled={savingSetting} aria-pressed={favorite} onClick={() => void saveSetting("is_favorite", !favorite)} className={`mt-3 flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition-colors ${favorite ? "border-[#9D6B79] bg-[#9D6B79]/15" : "border-[#354052] bg-[#242D3C] hover:border-[#526078]"}`}>
+              <WatchStatus movie={movie} />
+              <button type="button" disabled={savingSetting} aria-pressed={favorite} onClick={() => void toggleFavorite()} className={`mt-5 flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition-colors ${favorite ? "border-[#9D6B79] bg-[#9D6B79]/15" : "border-[#354052] bg-[#242D3C] hover:border-[#526078]"}`}>
                 <Heart className={`h-4 w-4 ${favorite ? "fill-[#D99EAF] text-[#D99EAF]" : "text-[#8994A5]"}`} />
                 <span className="flex-1 text-sm font-medium">Favorite</span>
                 {favorite && <Check className="h-4 w-4 text-[#D99EAF]" />}
@@ -303,8 +270,11 @@ function EditableMovieDetails({ movie, userId }: { movie: Movie; userId: string 
                 </div>
               )}
               {message && <p role="alert" className="mt-3 text-sm text-red-400">{message}</p>}
+              <div className="mt-6 empty:hidden"><WatchTimes movie={movie} title="Watched" /></div>
               {movie.rating != null && <div className="mt-5"><Info label="Your Rating">{`${movie.rating}/10`}</Info></div>}
             </section>
+
+            {series && <section className={sectionClass}><WatchEpisodes movie={movie} /></section>}
 
             <section className={sectionClass}>
               <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B49A70]">Notes</p>
@@ -335,7 +305,7 @@ function EditableMovieDetails({ movie, userId }: { movie: Movie; userId: string 
             {confirmDelete && (
               <div role="dialog" aria-modal="true" aria-labelledby="delete-movie-title" className="w-full rounded-xl border border-red-900/60 bg-[#1A2230] p-4 sm:p-5">
                 <h2 id="delete-movie-title" className="font-semibold text-[#F4EDE2]">Delete this movie?</h2>
-                <p className="mt-2 text-sm text-[#A6ADBA]">Remove <strong>{movie.title}</strong> from your collection permanently? This cannot be undone.</p>
+                <p className="mt-2 text-sm text-[#A6ADBA]">Remove <strong>{movie.title}</strong> and its viewings from your collection permanently? This cannot be undone.</p>
                 {deleteError && <p role="alert" className="mt-3 text-sm text-red-400">{deleteError}</p>}
                 <div className="mt-4 flex flex-wrap gap-3">
                   <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} className="rounded-lg border border-[#354052] px-4 py-2 text-sm text-[#E2E5EB] hover:bg-[#242D3C] disabled:opacity-50">Cancel</button>

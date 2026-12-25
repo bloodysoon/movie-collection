@@ -1,12 +1,14 @@
 import type { Movie } from "@/types/movie";
 import { createStore } from "~/lib/store";
 
+
 /* ── Spotlight ── */
-export const spotlight = createStore<{ open: boolean; imdbId?: string }>({ open: false });
-export const openSpotlight = (imdbId?: string) => spotlight.set({ open: true, imdbId });
+export const spotlight = createStore<{ open: boolean; imdbId?: string; query?: string }>({ open: false });
+export const openSpotlight = (imdbId?: string, query?: string) => spotlight.set({ open: true, imdbId, query });
 
 /* ── Sheets ── */
 export const editor = createStore<{ open: boolean; movie?: Movie; title?: string }>({ open: false });
+
 export const share = createStore(false);
 export const recommend = createStore<Movie | null>(null);
 

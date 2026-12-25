@@ -178,7 +178,7 @@ export function CollectionToolbar({
           onChange={(e) => handleSearch(e.target.value)}
           placeholder="Search…"
           aria-label="Search movies"
-          className="h-10 w-full rounded-lg border border-[#172030] bg-[#0C1520] pl-10 pr-9 text-sm text-[#C8D0DC] outline-none transition-all duration-200 placeholder:text-[#3E4E62] hover:border-[#263345] focus:border-[#B49A70] focus:ring-2 focus:ring-[#74603D]/20"
+          className="h-10 w-full rounded-lg border border-[#172030] bg-[#0C1520] pl-9 pr-2 text-sm text-[#C8D0DC] outline-none transition-all duration-200 sm:pl-10 sm:pr-9 placeholder:text-[#3E4E62] hover:border-[#263345] focus:border-[#B49A70] focus:ring-2 focus:ring-[#74603D]/20"
         />
         {search && (
           <button

@@ -68,9 +68,6 @@
   box-shadow: 0 1px 4px rgb(0 0 0 / .14), var(--glass-edge);
   transition: transform var(--spring-snappy), width var(--spring-snappy);
 }
-.movie-actions .segmented { padding: 4px; }
-.movie-actions .segmented button { height: 34px; padding: 0 17px; font-size: 14px; }
-.movie-actions .segmented-thumb { top: 4px; bottom: 4px; }
 
 /* ── Fields ──────────────────────────────────────────────────── */
 .input {

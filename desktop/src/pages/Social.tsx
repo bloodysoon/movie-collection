@@ -9,6 +9,7 @@ import type { FriendActivity, FriendCodeResult, FriendSearchResult, FriendshipSt
 import { Avatar, Empty, Field, Segmented, Sheet, Spinner } from "~/components/controls";
 import { Poster } from "~/components/Poster";
 import { groupByDay, known, plural, relativeTime, splitList } from "~/lib/util";
+import { signingIn } from "~/state/account";
 import { useLibrary } from "~/state/library";
 import { go, useScreenState, type FriendsTab } from "~/state/nav";
 import { useSocial } from "~/state/social";
@@ -64,6 +65,16 @@ function FriendButton({ userId, status, friendshipId, name, onChange, large }: {
     return <button type="button" className={`button button-quiet${size}`} disabled={busy || !id} onClick={() => id && void run(() => dissolve(id), null)}>{busy ? <Spinner /> : <X weight="bold" />}Cancel Request</button>;
   }
   return <button type="button" className={`button button-primary${size}`} disabled={busy} onClick={() => void run(() => request(userId), "pending")}>{busy ? <Spinner /> : <UserPlus weight="bold" />}Add Friend</button>;
+}
+
+/** Shown on every page here while nobody is signed in. */
+export function SignedOut() {
+  useCalmLight();
+  return (
+    <Empty icon={<Users />} title="Friends need an account" action={<button type="button" className="button button-primary" onClick={() => signingIn.set(true)}>Sign In</button>}>
+      Your films and timeline work without one. Sign in to see friends, recommendations and your collection on the website.
+    </Empty>
+  );
 }
 
 /* ── People ──────────────────────────────────────────────────── */

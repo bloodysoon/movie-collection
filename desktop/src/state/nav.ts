@@ -6,6 +6,9 @@ export type FriendsTab = "friends" | "requests" | "find";
 
 export type Route =
   | { page: "home" }
+  | { page: "timeline" }
+  | { page: "dashboard" }
+  | { page: "settings" }
   | { page: "library"; filter: LibraryFilter; search?: string; genre?: string }
   | { page: "friends"; tab?: FriendsTab }
   | { page: "activity" }

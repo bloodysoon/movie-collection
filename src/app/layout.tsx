@@ -4,6 +4,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 
 import "./globals.css";
+import "@/timeline/timeline.css";
+import "./timeline.css";
 
 import { Navigation } from "@/components/navigation";
 import { AuthProvider } from "@/contexts/auth-context";
@@ -11,6 +13,7 @@ import { MovieCollectionProvider } from "@/contexts/movie-collection-context";
 import { AddMovieProvider } from "@/contexts/add-movie-context";
 import { NotificationsProvider } from "@/contexts/notifications-context";
 import { AddMovieDrawer } from "@/components/add-movie-drawer";
+import { TimelineHost } from "@/components/timeline-host";
 import { NavigationProgress } from "@/components/navigation-progress";
 
 const geistSans = Geist({
@@ -45,6 +48,7 @@ export default function RootLayout({
         <AuthProvider>
           <MovieCollectionProvider>
             <AddMovieProvider>
+              <TimelineHost>
               <NotificationsProvider>
                 <div className="flex min-h-screen flex-col">
                   <Suspense
@@ -61,6 +65,7 @@ export default function RootLayout({
                 </div>
                 <AddMovieDrawer />
               </NotificationsProvider>
+              </TimelineHost>
             </AddMovieProvider>
           </MovieCollectionProvider>
         </AuthProvider>

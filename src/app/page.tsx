@@ -154,7 +154,7 @@ function MovieCollection() {
 
           <button
             type="button"
-            onClick={openDrawer}
+            onClick={() => openDrawer()}
             className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#74603D] px-5 py-2.5 text-sm font-medium text-[#F4EDE2] hover:bg-[#866F49]"
           >
             <Plus className="h-4 w-4" />

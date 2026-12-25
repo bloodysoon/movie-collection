@@ -21,6 +21,7 @@ import {
 import { Movie, MovieStatus } from "@/types/movie";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { useWatchLog } from "@/timeline";
 
 interface MovieCardProps {
   movie: Movie;
@@ -43,6 +44,7 @@ export function MovieCard({ movie, readonly = false, onDelete, onUpdate }: Movie
   const [saving,     setSaving]     = useState(false);
   const [error,      setError]      = useState("");
 
+  const { watched, plan } = useWatchLog();
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -86,17 +88,10 @@ export function MovieCard({ movie, readonly = false, onDelete, onUpdate }: Movie
   async function handleStatusChange(newStatus: MovieStatus) {
     if (saving || newStatus === status) { setMenuOpen(false); return; }
     setSaving(true); setError("");
-    try {
-      const { data, error: err } = await supabase
-        .from("movies").update({ status: newStatus }).eq("id", movie.id).select("status").single();
-      if (err) throw err;
-      const updated = data.status as MovieStatus;
-      setStatus(updated);
-      onUpdate?.(movie.id, { status: updated });
-      setMenuOpen(false);
-    } catch (e) {
-      console.error(e); setError("Could not update status.");
-    } finally { setSaving(false); }
+    // The timeline keeps the date; the card follows the collection
+    await (newStatus === "watched" ? watched(movie) : plan(movie));
+    setSaving(false);
+    setMenuOpen(false);
   }
 
   async function handleFavoriteToggle() {

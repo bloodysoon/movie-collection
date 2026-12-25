@@ -8,7 +8,7 @@ import { editor } from "~/state/ui";
 const blank: MovieFormData = { title: "", status: "watchlist", is_favorite: false };
 
 const EDITABLE = [
-  "title", "year", "genre", "rating", "status", "actors", "director", "plot", "poster",
+  "title", "year", "genre", "rating", "actors", "director", "plot", "poster",
   "runtime", "language", "country", "awards",
 ] as const;
 
@@ -89,12 +89,12 @@ export function Editor() {
                 onChange={(e) => set("rating", e.target.value ? Number(e.target.value) : undefined)} />
             )}</Field>
           </div>
-          <Segmented
+          {!movie && <Segmented
             label="List"
             value={form.status}
             options={[{ value: "watchlist", label: "Watchlist" }, { value: "watched", label: "Watched" }]}
             onChange={(status) => set("status", status)}
-          />
+          />}
           <Field label="Genres">{text("genre", "Drama, Mystery")}</Field>
           <Field label="Director">{text("director")}</Field>
           <Field label="Cast">{text("actors", "Names separated by commas")}</Field>

@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, Film, Heart, Loader2, Plus, Search, Star, X } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 import { searchMovies, getMovieDetails, mapOMDBToMovieFormData, type OMDBMovie } from "@/lib/omdb";
 import type { MovieFormData, MovieStatus } from "@/types/movie";
 import { useAuth } from "@/contexts/auth-context";
 import { useMovieCollection } from "@/contexts/movie-collection-context";
 import { useAddMovie } from "@/contexts/add-movie-context";
 import { cn } from "@/lib/utils";
+import { useWatchLog } from "@/timeline";
 
 const emptyMovie: MovieFormData = {
   title: "", year: undefined, genre: undefined, rating: undefined,
@@ -38,9 +38,11 @@ function Poster({ src, title }: { src?: string | null; title: string }) {
 }
 
 export function AddMovieDrawer() {
-  const { open, closeDrawer } = useAddMovie();
+  const { open, query: askedFor, closeDrawer } = useAddMovie();
   const { user } = useAuth();
-  const { movies, refreshMovies } = useMovieCollection();
+  const { movies, addMovie } = useMovieCollection();
+  const { registerSeries, start } = useWatchLog();
+  const [watching, setWatching] = useState(false);
 
   const [mode, setMode] = useState<"search" | "omdb" | "manual">("search");
   const [formData, setFormData] = useState<MovieFormData>(emptyMovie);
@@ -62,7 +64,8 @@ export function AddMovieDrawer() {
     if (!open) return;
     setMode("search");
     setFormData({ ...emptyMovie });
-    setSearchQuery("");
+    setSearchQuery(askedFor);
+    setWatching(false);
     setSearchResults([]);
     setSearching(false);
     setSearchDone(false);
@@ -71,7 +74,7 @@ export function AddMovieDrawer() {
     // Small delay so the panel CSS transition has started before focus
     const id = setTimeout(() => searchInputRef.current?.focus(), 50);
     return () => clearTimeout(id);
-  }, [open]);
+  }, [open, askedFor]);
 
   // Lock body scroll
   useEffect(() => {
@@ -139,6 +142,7 @@ export function AddMovieDrawer() {
   const goBackToSearch = () => {
     setMode("search");
     setFormData({ ...emptyMovie });
+    setWatching(false);
     setSaveError("");
     setTimeout(() => searchInputRef.current?.focus(), 50);
   };
@@ -153,28 +157,10 @@ export function AddMovieDrawer() {
     setLoading(true);
     setSaveError("");
     try {
-      const { error } = await supabase.from("movies").insert({
-        user_id: user.id,
-        title: formData.title.trim(), year: formData.year ?? null,
-        genre: formData.genre?.trim() || null,
-        rating: mode === "omdb" ? null : formData.rating ?? null,
-        status: formData.status, is_favorite: formData.is_favorite ?? false,
-        notes: formData.notes?.trim() || null,
-        actors: formData.actors?.trim() || null,
-        director: formData.director?.trim() || null,
-        plot: formData.plot?.trim() || null,
-        poster: formData.poster?.trim() || null,
-        imdb_id: formData.imdb_id || null,
-        runtime: formData.runtime || null,
-        language: formData.language || null,
-        country: formData.country || null,
-        awards: formData.awards || null,
-        metascore: formData.metascore || null,
-        imdb_rating: formData.imdb_rating || null,
-      });
-      if (error) throw error;
-      await refreshMovies();
+      const movie = await addMovie({ ...formData, rating: mode === "omdb" ? undefined : formData.rating });
       closeDrawer();
+      if (formData.seasons) await registerSeries(movie, formData.seasons);
+      if (watching) void start(movie);
     } catch (error: unknown) {
       console.error("Save movie failed:", error);
       const duplicate = typeof error === "object" && error !== null && "code" in error && error.code === "23505";
@@ -263,8 +249,8 @@ export function AddMovieDrawer() {
                     setSearchError("");
                     if (e.target.value.trim().length < 2) setSearchResults([]);
                   }}
-                  placeholder="Search by title..."
-                  className="h-11 w-full rounded-xl border border-[#172030] bg-[#0C1520] pl-10 pr-10 text-sm text-[#E2E5EB] outline-none placeholder:text-[#4E5F74] focus:border-[#B49A70]/60 transition-colors"
+                  placeholder="Search films and series..."
+                  className="h-11 w-full rounded-xl border border-[#172030] bg-[#0C1520] pl-10 pr-10 text-sm text-[#E2E5EB] outline-none placeholder:text-[#4E5F74] focus:border-[#B49A70]/60 transition-colors [&::-webkit-search-cancel-button]:hidden"
                 />
                 {searching ? (
                   <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#B49A70]" />
@@ -306,7 +292,7 @@ export function AddMovieDrawer() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="line-clamp-1 text-sm font-medium text-[#D8DDE6]">{movie.Title}</p>
-                          <p className="mt-0.5 text-xs text-[#4E5F74]">{movie.Year}</p>
+                          <p className="mt-0.5 text-xs text-[#4E5F74]">{movie.Year}{movie.Type === "series" && " · Series"}</p>
                           <span className={cn("mt-2 inline-flex items-center gap-1 text-[11px]", added ? "text-[#315650]" : "text-[#B49A70]/70")}>
                             {added ? <><Check className="h-3 w-3" /> In collection</> : <><Plus className="h-3 w-3" /> Select</>}
                           </span>
@@ -332,7 +318,7 @@ export function AddMovieDrawer() {
                   <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#111D2B] bg-[#0C1520]">
                     <Search className="h-5 w-5 text-[#283A52]" />
                   </div>
-                  <p className="text-sm text-[#4E5F74]">Search for a movie to get started</p>
+                  <p className="text-sm text-[#4E5F74]">Search for a film or series to get started</p>
                   <button
                     type="button"
                     onClick={() => setMode("manual")}
@@ -359,6 +345,7 @@ export function AddMovieDrawer() {
                       <h3 className="text-base font-semibold leading-snug text-[#F4EDE2]">{formData.title}</h3>
                       <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-[#5E7088]">
                         {formData.year && <span>{formData.year}</span>}
+                        {formData.seasons && <span>{formData.seasons} {formData.seasons === 1 ? "season" : "seasons"}</span>}
                         {formData.runtime && <span>{formData.runtime}</span>}
                         {formData.genre && <span className="truncate">{formData.genre.split(",")[0].trim()}</span>}
                       </div>
@@ -439,20 +426,21 @@ export function AddMovieDrawer() {
               {/* Collection settings */}
               <div className="space-y-3 px-4 py-4">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-[#B49A70]">Collection</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   {([
                     { value: "watchlist", label: "Watchlist" },
+                    { value: "watching", label: "Watching" },
                     { value: "watched", label: "Watched" },
                   ] as const).map(opt => {
-                    const sel = formData.status === opt.value;
+                    const sel = watching ? opt.value === "watching" : formData.status === opt.value;
                     return (
                       <button
                         key={opt.value}
                         type="button"
                         aria-pressed={sel}
-                        onClick={() => update("status", opt.value as MovieStatus)}
+                        onClick={() => { setWatching(opt.value === "watching"); update("status", (opt.value === "watching" ? "watchlist" : opt.value) as MovieStatus); }}
                         className={cn(
-                          "flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-all",
+                          "flex items-center justify-between gap-1 rounded-xl border px-3 py-2.5 text-sm font-medium transition-all",
                           sel
                             ? "border-[#74603D]/60 bg-[#74603D]/15 text-[#D4BA8D]"
                             : "border-[#172030] bg-[#0C1520] text-[#8994A5] hover:border-[#283A52] hover:text-[#C8D0DC]"

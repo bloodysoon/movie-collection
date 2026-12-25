@@ -13,7 +13,7 @@ import {
 
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/auth-context";
-import { Movie } from "@/types/movie";
+import type { Movie, MovieFormData } from "@/types/movie";
 
 interface MovieCollectionContextValue {
   movies: Movie[];
@@ -25,6 +25,8 @@ interface MovieCollectionContextValue {
     changes: Partial<Movie>
   ) => void;
   removeMovie: (movieId: number) => void;
+  /** Saves a new title. Throws what the database answered if that fails. */
+  addMovie: (data: MovieFormData) => Promise<Movie>;
 }
 
 const MovieCollectionContext =
@@ -98,6 +100,20 @@ export function MovieCollectionProvider({
     []
   );
 
+  const addMovie = useCallback(async (data: MovieFormData) => {
+    const text = (value?: string) => value?.trim() || null;
+    const { data: row, error: insertError } = await supabase.from("movies").insert({
+      user_id: userId, title: data.title.trim(), year: data.year ?? null, genre: text(data.genre), rating: data.rating ?? null,
+      status: data.status, is_favorite: data.is_favorite ?? false, notes: text(data.notes), actors: text(data.actors), director: text(data.director),
+      plot: text(data.plot), poster: text(data.poster), imdb_id: text(data.imdb_id), runtime: text(data.runtime), language: text(data.language),
+      country: text(data.country), awards: text(data.awards), metascore: text(data.metascore), imdb_rating: text(data.imdb_rating),
+    }).select("*").single();
+    if (insertError) throw insertError;
+    const movie = row as Movie;
+    setMovies((current) => [...current.filter((item) => item.id !== movie.id), movie]);
+    return movie;
+  }, [userId]);
+
   const removeMovie = useCallback((movieId: number) => {
     setMovies((current) =>
       current.filter((movie) => movie.id !== movieId)
@@ -113,6 +129,7 @@ export function MovieCollectionProvider({
         refreshMovies,
         updateMovie,
         removeMovie,
+        addMovie,
       }}
     >
       {children}

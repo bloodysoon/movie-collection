@@ -47,4 +47,7 @@ export interface MovieFormData {
   awards?: string;
   metascore?: string;
   imdb_rating?: string;
+
+  /** Set for a series: how many seasons it has. Kept in its own table. */
+  seasons?: number;
 }

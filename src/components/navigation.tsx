@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, LogOut, Plus, Users } from "lucide-react";
+import { ArrowLeft, Clapperboard, LogOut, Plus, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { useAuth } from "@/contexts/auth-context";
@@ -11,6 +11,7 @@ import { useAddMovie } from "@/contexts/add-movie-context";
 import { ShareButton } from "@/components/share-button";
 import { CollectionToolbar } from "@/components/collection-toolbar";
 import { NotificationsBell } from "@/components/notifications-bell";
+import { clearCache } from "@/timeline";
 
 export function Navigation() {
   const pathname = usePathname();
@@ -28,18 +29,21 @@ export function Navigation() {
     pathname.startsWith("/profile/");
 
   const isFriendsPage = pathname === "/friends";
+  const isTimelinePage = pathname === "/timeline";
 
   const showBackButton =
     pathname.startsWith("/edit/") ||
     pathname.startsWith("/movies/") ||
     pathname.startsWith("/movie/") ||
     isFriendsPage ||
-    isFriendsSubPage;
+    isFriendsSubPage ||
+    isTimelinePage;
 
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
     try {
+      if (user) void clearCache(user.id);
       await signOut();
       router.replace("/login");
     } catch (error) {
@@ -83,7 +87,7 @@ export function Navigation() {
             {/* ── Right: actions ── */}
             <div
               className={cn(
-                "ml-auto flex shrink-0 items-center gap-1.5",
+                "ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5",
                 searchExpanded && "hidden sm:flex"
               )}
             >
@@ -91,6 +95,22 @@ export function Navigation() {
                 <>
                   {/* Notifications */}
                   <NotificationsBell />
+
+                  {/* Timeline */}
+                  <Link
+                    href="/timeline"
+                    aria-label="Timeline"
+                    title="Timeline"
+                    className={cn(
+                      "flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors",
+                      isTimelinePage
+                        ? "border-[#74603D]/40 bg-[#74603D]/10 text-[#B49A70]"
+                        : "border-[#172030] bg-[#0C1520] text-[#6B7A8D] hover:border-[#283A52] hover:text-[#C8D0DC]"
+                    )}
+                  >
+                    <Clapperboard className="h-4 w-4 shrink-0" />
+                    <span className="hidden sm:inline">Timeline</span>
+                  </Link>
 
                   {/* Friends */}
                   <Link
@@ -115,7 +135,7 @@ export function Navigation() {
                   {!drawerOpen && (
                     <button
                       type="button"
-                      onClick={openDrawer}
+                      onClick={() => openDrawer()}
                       className={cn(
                         "hidden sm:inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5",
                         "border border-[#9A8157]/35 bg-gradient-to-b from-[#866F49] to-[#634E32]",
@@ -159,10 +179,10 @@ export function Navigation() {
       </header>
 
       {/* Mobile floating add button */}
-      {user && !drawerOpen && (
+      {user && !drawerOpen && !isTimelinePage && (
         <button
           type="button"
-          onClick={openDrawer}
+          onClick={() => openDrawer()}
           aria-label="Add Movie"
           className={cn(
             "fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-30 sm:hidden",

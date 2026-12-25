@@ -20,6 +20,11 @@
   --favorite: light-dark(#d9254f, #ff5c7f);
   --danger: light-dark(#c9252d, #ff6961);
 
+  /* Charts. Checked for contrast and colour blindness on both backgrounds. */
+  --chart: light-dark(#c47800, #cc8210);
+  --chart-2: light-dark(#3a78d4, #4a8fe8);
+  --panel: light-dark(rgb(255 255 255 / .62), rgb(255 255 255 / .065));
+
   --primary: light-dark(#1d1d1f, #fff);
   --on-primary: light-dark(#fff, #111113);
 
@@ -98,6 +103,10 @@ img, svg { display: block; flex: none; }
 .score { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .score svg { color: var(--accent-fill); }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+/* Set by lib/motion.ts from the setting in Windows, or the one in Settings. */
+:root[data-calm] {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-timeline: auto !important; }
+  /* The only sign that something is loading, so it keeps turning. */
+  .spinner { animation-duration: 1.2s !important; animation-iteration-count: infinite !important; }
 }

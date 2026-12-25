@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { CheckCircle, FilmStrip, Heart, Plus, Shuffle, Star } from "@phosphor-icons/react";
+import { useWatchLog } from "@/timeline";
 import type { Movie } from "@/types/movie";
 import { Empty } from "~/components/controls";
 import { Poster } from "~/components/Poster";
@@ -12,6 +13,7 @@ import { go, useScreenState } from "~/state/nav";
 import { useSocial } from "~/state/social";
 import { ambient, openSpotlight } from "~/state/ui";
 
+
 const SHELF_WIDTH = 158;
 const DECK = 7;
 const byNewest = (a: Movie, b: Movie) => b.created_at.localeCompare(a.created_at);
@@ -20,6 +22,7 @@ const byScore = (a: Movie, b: Movie) => (scoreOf(b) ?? 0) - (scoreOf(a) ?? 0);
 export function Home({ entryKey, covered }: { entryKey: number; covered: boolean }) {
   const { movies, loading } = useLibrary();
   const { recommendations, userId } = useSocial();
+  const { active: watching } = useWatchLog();
 
   const shelves = useMemo(() => {
     const watchlist = movies.filter((m) => m.status === "watchlist");
@@ -44,6 +47,11 @@ export function Home({ entryKey, covered }: { entryKey: number; covered: boolean
   return (
     <div className="home">
       <Hero movies={movies} entryKey={entryKey} covered={covered} />
+      {watching.length > 0 && (
+        <Shelf title="Watching Now" onSeeAll={() => go({ page: "timeline" })}>
+          {watching.map(({ movie }) => <PosterCard key={movie.id} movie={movie} width={SHELF_WIDTH} place="watching" />)}
+        </Shelf>
+      )}
       <Shelf title="Recently Added" onSeeAll={() => go({ page: "library", filter: "all" })}>
         {shelves.recent.map((m) => <PosterCard key={m.id} movie={m} width={SHELF_WIDTH} place="recent" />)}
       </Shelf>
@@ -88,6 +96,7 @@ export function Home({ entryKey, covered }: { entryKey: number; covered: boolean
 /** A deck of posters. The one in front lights the whole window. */
 function Hero({ movies, entryKey, covered }: { movies: Movie[]; entryKey: number; covered: boolean }) {
   const { update } = useLibrary();
+  const { watched } = useWatchLog();
   const watchlist = useMemo(() => movies.filter((m) => m.status === "watchlist").sort(byNewest), [movies]);
   const fromWatchlist = watchlist.length > 0;
 
@@ -131,7 +140,7 @@ function Hero({ movies, entryKey, covered }: { movies: Movie[]; entryKey: number
         <div className="hero-actions">
           <button type="button" className="button button-primary button-large" onClick={open}>View Details</button>
           {front.status === "watchlist"
-            ? <button type="button" className="button button-glass button-large" onClick={() => void update(front.id, { status: "watched" })}><CheckCircle weight="bold" />Mark as Watched</button>
+            ? <button type="button" className="button button-glass button-large" onClick={() => void watched(front)}><CheckCircle weight="bold" />Mark as Watched</button>
             : <span className="button button-glass button-large is-static"><CheckCircle weight="fill" className="tone-watched" />Watched</span>}
           <button type="button" className={cx("round-button is-large", front.is_favorite && "is-favorite")} aria-label="Favorite" aria-pressed={front.is_favorite}
             onClick={() => void update(front.id, { is_favorite: !front.is_favorite })}><Heart weight={front.is_favorite ? "fill" : "bold"} /></button>

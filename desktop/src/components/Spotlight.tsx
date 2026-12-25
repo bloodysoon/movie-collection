@@ -2,36 +2,39 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { Dialog } from "@base-ui/react/dialog";
 import { CaretLeft, Check, Heart, MagnifyingGlass, Plus, PencilSimple, Shuffle, Star } from "@phosphor-icons/react";
 import { getMovieDetails, mapOMDBToMovieFormData, searchMovies, type OMDBMovie } from "@/lib/omdb";
+import { useWatchLog } from "@/timeline";
 import type { MovieFormData } from "@/types/movie";
 import { Segmented, Spinner } from "~/components/controls";
 import { Poster } from "~/components/Poster";
-import { cx, known, splitList } from "~/lib/util";
+import { cx, known, plural, splitList } from "~/lib/util";
+
 import { scoreOf, useLibrary } from "~/state/library";
 import { go } from "~/state/nav";
 import { editor, spotlight, toast } from "~/state/ui";
 
+type ListName = "watchlist" | "watching" | "watched";
 interface Item { key: string; section: string; run: () => void; node: ReactNode; disabled?: boolean }
 
 const close = () => spotlight.set({ open: false });
 
 /** One field for everything: jump to a film you have, or add one you don't. */
 export function Spotlight() {
-  const { open, imdbId } = spotlight.use();
+  const { open, imdbId, query } = spotlight.use();
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && close()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="scrim scrim-light" />
         <Dialog.Popup className="spotlight" aria-label="Search and add movies">
-          <Content initialId={imdbId} />
+          <Content initialId={imdbId} initialQuery={query} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function Content({ initialId }: { initialId?: string }) {
+function Content({ initialId, initialQuery }: { initialId?: string; initialQuery?: string }) {
   const { movies } = useLibrary();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [results, setResults] = useState<OMDBMovie[]>([]);
   const [state, setState] = useState<"idle" | "searching" | "done" | "failed">("idle");
   const [selected, setSelected] = useState(0);
@@ -128,7 +131,7 @@ function Content({ initialId }: { initialId?: string }) {
           node: (
             <>
               <Poster src={movie.Poster} title={movie.Title} width={36} eager />
-              <span className="spot-main"><b>{movie.Title}</b><small>{movie.Year}</small></span>
+              <span className="spot-main"><b>{movie.Title}</b><small>{[movie.Year, movie.Type === "series" && "Series"].filter(Boolean).join(" · ")}</small></span>
               <span className="spot-end">{opening === movie.imdbID ? <Spinner /> : have ? <><Check weight="bold" />Added</> : <Plus weight="bold" />}</span>
             </>
           ),
@@ -164,12 +167,12 @@ function Content({ initialId }: { initialId?: string }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Search or add a movie"
+          placeholder="Search or add a film or series"
           role="combobox"
           aria-expanded="true"
           aria-controls="spot-list"
           aria-activedescendant={items[active] ? `spot-${items[active].key}` : undefined}
-          aria-label="Search or add a movie"
+          aria-label="Search or add a film or series"
         />
         {state === "searching" && <Spinner />}
       </div>
@@ -201,6 +204,8 @@ function Content({ initialId }: { initialId?: string }) {
 
 function Draft({ draft, onChange, onBack }: { draft: MovieFormData; onChange: (draft: MovieFormData) => void; onBack: () => void }) {
   const { movies, add } = useLibrary();
+  const { start, registerSeries } = useWatchLog();
+  const [list, setListName] = useState<ListName>(draft.status);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const have = movies.find((m) => m.imdb_id && m.imdb_id === draft.imdb_id);
@@ -209,9 +214,13 @@ function Draft({ draft, onChange, onBack }: { draft: MovieFormData; onChange: (d
     if (saving) return;
     if (have) { close(); go({ page: "movie", id: have.id }); return; }
     setSaving(true);
-    const { movie, error: failure } = await add(draft);
+    const { movie, error: failure } = await add(draft, list === "watching" ? `${draft.title.trim()} added. Now watching` : undefined);
     setSaving(false);
-    if (movie) close();
+    if (movie) {
+      close();
+      if (draft.seasons) await registerSeries(movie, draft.seasons);
+      if (list === "watching") void start(movie);
+    }
     else setError(failure ?? "");
   };
 
@@ -223,7 +232,7 @@ function Draft({ draft, onChange, onBack }: { draft: MovieFormData; onChange: (d
         <div className="draft-info">
           <h2>{draft.title}</h2>
           <p className="meta">
-            {[draft.year, known(draft.runtime), splitList(draft.genre).slice(0, 2).join(", ")].filter(Boolean).map((part) => <span key={String(part)}>{part}</span>)}
+            {[draft.year, draft.seasons ? plural(draft.seasons, "season") : null, known(draft.runtime), splitList(draft.genre).slice(0, 2).join(", ")].filter(Boolean).map((part) => <span key={String(part)}>{part}</span>)}
             {known(draft.imdb_rating) && <span className="score"><Star weight="fill" />{draft.imdb_rating}</span>}
           </p>
           {known(draft.plot) && <p className="draft-plot">{draft.plot}</p>}
@@ -241,9 +250,9 @@ function Draft({ draft, onChange, onBack }: { draft: MovieFormData; onChange: (d
           <>
             <Segmented
               label="Add to"
-              value={draft.status}
-              options={[{ value: "watchlist", label: "Watchlist" }, { value: "watched", label: "Watched" }]}
-              onChange={(status) => onChange({ ...draft, status })}
+              value={list}
+              options={[{ value: "watchlist", label: "Watchlist" }, { value: "watching", label: "Watching" }, { value: "watched", label: "Watched" }]}
+              onChange={(next) => { setListName(next); onChange({ ...draft, status: next === "watched" ? "watched" : "watchlist" }); }}
             />
             <button type="button" className={cx("round-button", draft.is_favorite && "is-favorite")} aria-pressed={draft.is_favorite}
               aria-label="Favorite" onClick={() => onChange({ ...draft, is_favorite: !draft.is_favorite })}>
@@ -252,7 +261,7 @@ function Draft({ draft, onChange, onBack }: { draft: MovieFormData; onChange: (d
           </>
         )}
         <button type="button" autoFocus className="button button-primary draft-add" disabled={saving} onClick={() => void save()}>
-          {saving ? <Spinner /> : !have && <Plus weight="bold" />}{have ? "Show in Collection" : "Add Movie"}
+          {saving ? <Spinner /> : !have && <Plus weight="bold" />}{have ? "Show in Collection" : draft.seasons ? "Add Series" : "Add Movie"}
         </button>
       </div>
     </div>

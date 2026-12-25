@@ -1,0 +1,15 @@
+/* The website's colours for the timeline it shares with the desktop app. */
+:root {
+  --ct-font: var(--font-geist-sans), system-ui, sans-serif;
+  --ct-bg: #0d1119; --ct-label: #e2e5eb; --ct-label-2: #9ca8b9; --ct-label-3: #7e8b9d; --ct-line: #1d2838;
+  --ct-fill: rgb(140 168 210 / .1); --ct-fill-2: rgb(140 168 210 / .19); --ct-thumb: #31415a;
+  --ct-accent: #d8c29d; --ct-accent-fill: #b49a70; --ct-on-accent: #14100a; --ct-chart: #a98c5b; --ct-heat: #c3a469;
+  --ct-main: #74603d; --ct-on-main: #fff0dc; --ct-danger: #b9444c;
+  --ct-pop: #131c29; --ct-shade: rgb(0 0 0 / .62);
+}
+/* Everything below the navigation bar */
+.timeline-screen { height: calc(100dvh - 53px); background: var(--ct-bg); }
+/* This site rounds its corners a little less */
+.ct .ct-btn:not(.is-round), .ct-seg, .ct .ct-select select, .ct-find { border-radius: 9px; }
+.ct .ct-seg button { border-radius: 7px; }
+.ct .ct-btn.is-main:hover { background: #866f49; }

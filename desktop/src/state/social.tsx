@@ -1,5 +1,6 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/contexts/auth-context";
 import { useNotifications } from "@/contexts/notifications-context";
 import type { Friendship, MovieRecommendation, UserProfile } from "@/types/social";
 import { toast } from "~/state/ui";
@@ -8,6 +9,8 @@ export interface Person { friendship: Friendship; userId: string; nickname: stri
 
 interface Social {
   userId: string;
+  /** Friends, sharing and recommendations need an account. */
+  signedIn: boolean;
   profile: UserProfile | null;
   friends: Person[];
   received: Person[];
@@ -37,8 +40,10 @@ export function SocialProvider({ userId, children }: { userId: string; children:
   const [recommendations, setRecommendations] = useState<MovieRecommendation[]>([]);
   const [loading, setLoading] = useState(true);
   const { notifications } = useNotifications();
+  const signedIn = useAuth().user?.id === userId;
 
   const reload = useCallback(async () => {
+    if (!signedIn) { setProfile(null); setPeople([]); setRecommendations([]); setLoading(false); return; }
     const [own, ships, recs] = await Promise.all([
       supabase.from("user_profiles").select("*").eq("user_id", userId).maybeSingle(),
       supabase.from("friendships").select("*").or(`requester_id.eq.${userId},addressee_id.eq.${userId}`),
@@ -62,7 +67,7 @@ export function SocialProvider({ userId, children }: { userId: string; children:
       })));
     }
     setLoading(false);
-  }, [userId]);
+  }, [userId, signedIn]);
 
   // A new notification means a request, an acceptance or a recommendation arrived.
   const newest = notifications[0]?.id ?? 0;
@@ -81,6 +86,7 @@ export function SocialProvider({ userId, children }: { userId: string; children:
 
   const value = useMemo<Social>(() => ({
     userId,
+    signedIn,
     profile,
     friends: people.filter((p) => p.friendship.status === "accepted"),
     received: people.filter((p) => p.friendship.status === "pending" && p.friendship.addressee_id === userId),
@@ -104,7 +110,7 @@ export function SocialProvider({ userId, children }: { userId: string; children:
       const { error } = await supabase.from("movie_recommendations").update({ is_read: true }).in("id", unread);
       if (!error) setRecommendations((list) => list.map((r) => (unread.includes(r.id) ? { ...r, is_read: true } : r)));
     },
-  }), [userId, profile, people, recommendations, loading, reload, change]);
+  }), [userId, signedIn, profile, people, recommendations, loading, reload, change]);
 
   return <SocialContext value={value}>{children}</SocialContext>;
 }

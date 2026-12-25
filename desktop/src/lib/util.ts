@@ -11,7 +11,7 @@ export const known = (value?: string | null) => (value && value !== "N/A" ? valu
 export const imdbUrl = (id?: string | null) =>
   id ? `https://www.imdb.com/title/${encodeURIComponent(id)}/` : null;
 
-export function relativeTime(date: string) {
+export function relativeTime(date: string | number) {
   const minutes = Math.floor((Date.now() - new Date(date).getTime()) / 60_000);
   if (minutes < 1) return "Just now";
   if (minutes < 60) return `${minutes}m ago`;
