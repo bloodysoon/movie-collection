@@ -1,0 +1,62 @@
+{
+  "name": "movie-collection-desktop",
+  "productName": "Movie Collection",
+  "version": "1.0.0",
+  "description": "Your personal cinema archive",
+  "author": "Sergiu",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "typecheck": "tsc --noEmit",
+    "icon": "electron scripts/make-icon.cjs",
+    "dist": "vite build && electron-builder --win",
+    "postinstall": "node scripts/ensure-electron.mjs"
+  },
+  "devDependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@fontsource-variable/inter": "^6.0.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@supabase/supabase-js": "^2.119.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "5.9",
+    "vite": "^6.4.6"
+  },
+  "build": {
+    "appId": "com.sergiu.moviecollection",
+    "productName": "Movie Collection",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**",
+      "dist/**",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en-US",
+      "ru"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "artifactName": "Movie-Collection-Setup-${version}.${ext}"
+    }
+  }
+}

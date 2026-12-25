@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="room" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3340"/><stop offset="1" stop-color="#121116"/></linearGradient>
+    <radialGradient id="light" cx=".5" cy=".36" r=".62"><stop offset="0" stop-color="#ff9a3d" stop-opacity=".62"/><stop offset="1" stop-color="#ff7a2a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf6b"/><stop offset=".52" stop-color="#ff8a3a"/><stop offset="1" stop-color="#e0452f"/></linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cc7d8"/><stop offset="1" stop-color="#1c6f92"/></linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b58cf0"/><stop offset="1" stop-color="#5b3aa6"/></linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f2230"/><stop offset="1" stop-color="#4d1027"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient>
+    <filter id="drop" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="20" stdDeviation="24" flood-color="#000" flood-opacity=".5"/></filter>
+    <clipPath id="card"><rect x="338" y="222" width="348" height="522" rx="58"/></clipPath>
+    <path id="tile" d="M982.0 512.0L981.9 621.5L981.7 656.4L981.4 681.8L981.0 702.5L980.4 720.2L979.7 735.8L978.8 749.9L977.9 762.8L976.8 774.6L975.5 785.7L974.2 796.1L972.7 805.8L971.0 815.0L969.3 823.8L967.3 832.1L965.3 840.0L963.1 847.5L960.8 854.7L958.3 861.6L955.7 868.2L953.0 874.5L950.1 880.6L947.0 886.4L943.8 892.0L940.4 897.4L936.9 902.5L933.2 907.5L929.4 912.2L925.4 916.8L921.2 921.2L916.8 925.4L912.2 929.4L907.5 933.2L902.5 936.9L897.4 940.4L892.0 943.8L886.4 947.0L880.6 950.1L874.5 953.0L868.2 955.7L861.6 958.3L854.7 960.8L847.5 963.1L840.0 965.3L832.1 967.3L823.8 969.3L815.0 971.0L805.8 972.7L796.1 974.2L785.7 975.5L774.6 976.8L762.8 977.9L749.9 978.8L735.8 979.7L720.2 980.4L702.5 981.0L681.8 981.4L656.4 981.7L621.5 981.9L512.0 982.0L402.5 981.9L367.6 981.7L342.2 981.4L321.5 981.0L303.8 980.4L288.2 979.7L274.1 978.8L261.2 977.9L249.4 976.8L238.3 975.5L227.9 974.2L218.2 972.7L209.0 971.0L200.2 969.3L191.9 967.3L184.0 965.3L176.5 963.1L169.3 960.8L162.4 958.3L155.8 955.7L149.5 953.0L143.4 950.1L137.6 947.0L132.0 943.8L126.6 940.4L121.5 936.9L116.5 933.2L111.8 929.4L107.2 925.4L102.8 921.2L98.6 916.8L94.6 912.2L90.8 907.5L87.1 902.5L83.6 897.4L80.2 892.0L77.0 886.4L73.9 880.6L71.0 874.5L68.3 868.2L65.7 861.6L63.2 854.7L60.9 847.5L58.7 840.0L56.7 832.1L54.7 823.8L53.0 815.0L51.3 805.8L49.8 796.1L48.5 785.7L47.2 774.6L46.1 762.8L45.2 749.9L44.3 735.8L43.6 720.2L43.0 702.5L42.6 681.8L42.3 656.4L42.1 621.5L42.0 512.0L42.1 402.5L42.3 367.6L42.6 342.2L43.0 321.5L43.6 303.8L44.3 288.2L45.2 274.1L46.1 261.2L47.2 249.4L48.5 238.3L49.8 227.9L51.3 218.2L53.0 209.0L54.7 200.2L56.7 191.9L58.7 184.0L60.9 176.5L63.2 169.3L65.7 162.4L68.3 155.8L71.0 149.5L73.9 143.4L77.0 137.6L80.2 132.0L83.6 126.6L87.1 121.5L90.8 116.5L94.6 111.8L98.6 107.2L102.8 102.8L107.2 98.6L111.8 94.6L116.5 90.8L121.5 87.1L126.6 83.6L132.0 80.2L137.6 77.0L143.4 73.9L149.5 71.0L155.8 68.3L162.4 65.7L169.3 63.2L176.5 60.9L184.0 58.7L191.9 56.7L200.2 54.7L209.0 53.0L218.2 51.3L227.9 49.8L238.3 48.5L249.4 47.2L261.2 46.1L274.1 45.2L288.2 44.3L303.8 43.6L321.5 43.0L342.2 42.6L367.6 42.3L402.5 42.1L512.0 42.0L621.5 42.1L656.4 42.3L681.8 42.6L702.5 43.0L720.2 43.6L735.8 44.3L749.9 45.2L762.8 46.1L774.6 47.2L785.7 48.5L796.1 49.8L805.8 51.3L815.0 53.0L823.8 54.7L832.1 56.7L840.0 58.7L847.5 60.9L854.7 63.2L861.6 65.7L868.2 68.3L874.5 71.0L880.6 73.9L886.4 77.0L892.0 80.2L897.4 83.6L902.5 87.1L907.5 90.8L912.2 94.6L916.8 98.6L921.2 102.8L925.4 107.2L929.4 111.8L933.2 116.5L936.9 121.5L940.4 126.6L943.8 132.0L947.0 137.6L950.1 143.4L953.0 149.5L955.7 155.8L958.3 162.4L960.8 169.3L963.1 176.5L965.3 184.0L967.3 191.9L969.3 200.2L971.0 209.0L972.7 218.2L974.2 227.9L975.5 238.3L976.8 249.4L977.9 261.2L978.8 274.1L979.7 288.2L980.4 303.8L981.0 321.5L981.4 342.2L981.7 367.6L981.9 402.5Z"/>
+  </defs>
+  <use href="#tile" fill="url(#room)"/>
+  <use href="#tile" fill="url(#light)"/>
+  <g transform="translate(512 494) scale(1.24) translate(-512 -494)">
+  <g filter="url(#drop)"><rect x="356" y="250" width="312" height="468" rx="52" fill="url(#left)" transform="rotate(-17 512 860)"/></g>
+  <g filter="url(#drop)"><rect x="356" y="250" width="312" height="468" rx="52" fill="url(#right)" transform="rotate(17 512 860)"/></g>
+  <g filter="url(#drop)">
+    <g clip-path="url(#card)">
+      <rect x="338" y="222" width="348" height="522" fill="url(#front)"/>
+      <circle cx="512" cy="462" r="98" fill="#fff4d6"/>
+      <path d="M320 640C400 540 470 560 540 610S660 590 720 548V760H320Z" fill="url(#hill)"/>
+    </g>
+  </g>
+  <rect x="340" y="224" width="344" height="518" rx="56" fill="none" stroke="url(#rim)" stroke-width="4"/>
+  </g>
+  <use href="#tile" fill="none" stroke="url(#rim)" stroke-width="5"/>
+</svg>
