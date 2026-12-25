@@ -1,13 +1,21 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import type { Movie } from "@/types/movie";
-import { formatDay, minutesOfDay, clock, span } from "./dates";
-import { known, runtimeOf } from "./history";
+import { formatDay, minutesOfDay, clock, span, thisMinute, today } from "./dates";
+import { endingOf, known, runtimeOf } from "./history";
 import { Icon } from "./icons";
 import { useWatchLog } from "./log";
 import { openLog } from "./sheets";
 import { STATUS_NAMES, type Active } from "./types";
 import { ActionMenu, Poster } from "./ui";
+
+const everyFewSeconds = (tell: () => void) => { const timer = setInterval(tell, 5000); return () => clearInterval(timer); };
+/** When what you started ends, kept up to date while it is on screen. */
+export function useEnding(now: Active | undefined) {
+  const minute = useSyncExternalStore(everyFewSeconds, thisMinute, thisMinute);
+  return now ? endingOf(now.entry, now.episode?.minutes ?? runtimeOf(now.movie), minute) : null;
+}
 
 /** What is being watched right now, however many there are. */
 export function NowWatching() {
@@ -20,17 +28,19 @@ export function NowWatching() {
   );
 }
 
-function Card({ now: { entry, movie, episode, status } }: { now: Active }) {
+function Card({ now }: { now: Active }) {
+  const { entry, movie, episode, status } = now, ending = useEnding(now);
   const { complete, start, pause, openMovie, seasonsOf } = useWatchLog();
   const minutes = episode?.minutes ?? runtimeOf(movie), began = minutesOfDay(entry.started_at), waiting = entry.started_on === null;
   const what = episode ? `Season ${episode.season}, episode ${episode.number}` : [seasonsOf(movie.id) !== null ? "Series" : movie.year, minutes ? span(minutes) : null].filter(Boolean).join(" · ");
+  const started = !waiting && [entry.started_on === today() && began !== null ? null : formatDay(entry.started_on!), began === null ? null : clock(began)].filter(Boolean).join(", ");
   return (
     <article>
       <button type="button" className="ct-plain" aria-label={`Open ${movie.title}`} onClick={() => openMovie(movie)}><Poster src={movie.poster} title={movie.title} width={42} /></button>
       <div>
         <h3>{movie.title}</h3>
         <p><em>{waiting ? "Up next" : STATUS_NAMES[status]}</em> · {what}</p>
-        <p>{waiting ? known(episode?.title) ?? "Ready when you are" : `Started ${formatDay(entry.started_on!)}${began === null ? "" : `, ${clock(began)}`}`}</p>
+        <p>{waiting ? known(episode?.title) ?? "Ready when you are" : ending ? `${ending.over ? "Was due to end" : "Ends"} ${ending.at} · started ${started}` : `Started ${started}`}</p>
       </div>
       {waiting && <button type="button" className="ct-btn is-round" aria-label={`Start: ${movie.title}`} title="Start watching" onClick={() => void start(movie)}><Icon name="play" /></button>}
       <button type="button" className="ct-btn is-done" aria-label={`Completed: ${movie.title}`} title="Completed" onClick={() => void complete(movie)}><Icon name="check" /><span>{waiting ? "Watched" : "Completed"}</span></button>

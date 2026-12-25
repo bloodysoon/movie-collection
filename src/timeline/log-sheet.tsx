@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { getMovieDetails, mapOMDBToMovieFormData, searchMovies, type OMDBMovie } from "@/lib/omdb";
 import type { Movie } from "@/types/movie";
-import { addDays, formatDay, today } from "./dates";
-import { runs } from "./history";
+import { addDays, clock, formatDay, minutesOfDay, today } from "./dates";
+import { runs, runtimeOf } from "./history";
 import { Icon } from "./icons";
 import { asNew, isNew, useWatchLog, type ViewingForm } from "./log";
 import { closeLog, logSheet, openLog, type LogRequest } from "./sheets";
@@ -137,12 +137,21 @@ function Details({ movie, request, onBack }: { movie: Movie; request: LogRequest
   const { viewing, draft } = request;
   const { save, seasonsOf, statusOf, viewings, active, synced, needsUpdate } = useWatchLog();
   const now = today(), seasons = seasonsOf(movie.id), open = viewing ? undefined : active.find((a) => a.movie.id === movie.id);
-  const time = (minutes: number | null) => (minutes === null ? "" : `${String(Math.floor((minutes % 1440) / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
+  const time = (minutes: number | null) => (minutes === null ? "" : clock(minutes));
+  /** The end by the running time of everything chosen. */
+  const endFrom = (start: string, list: Episode[]) => {
+    const from = minutesOfDay(start), usual = runtimeOf(movie), length = seasons === null ? usual : list.reduce((sum, e) => sum + (e.minutes ?? usual), 0);
+    return from === null || !length ? "" : clock(from + length);
+  };
+  const [episodes, setEpisodes] = useState<Episode[]>(draft?.episodes ?? (viewing?.episode ? [viewing.episode] : request.episodes ?? []));
+  // Pressing Start today already told when it began.
+  const pressed = open?.entry.started_on === now && (request.day ?? now) === now && open.episode?.id === episodes[0]?.id ? time(minutesOfDay(open?.entry.started_at)) : "";
   const [form, setForm] = useState<Omit<ViewingForm, "movie" | "episodes">>(() => draft ?? {
-    id: viewing?.entryId, day: viewing?.day ?? request.day ?? now, start: time(viewing?.start ?? null), end: time(viewing?.end ?? null), rating: viewing?.rating ?? null, note: viewing?.note ?? "",
+    id: viewing?.entryId, day: viewing?.day ?? request.day ?? now, start: viewing ? time(viewing.start) : pressed, end: viewing ? time(viewing.end) : endFrom(pressed, episodes), rating: viewing?.rating ?? null, note: viewing?.note ?? "",
     again: viewing?.again ?? false, replacesGuess: viewing !== undefined && viewing.entryId === undefined,
   });
-  const [episodes, setEpisodes] = useState<Episode[]>(draft?.episodes ?? (viewing?.episode ? [viewing.episode] : request.episodes ?? []));
+  // The end follows the start until you set it yourself.
+  const [follows, setFollows] = useState(!draft?.end && (!viewing || viewing.end === null));
   const [error, setError] = useState(draft ? "That didn’t save. Try again." : "");
   const set = (changes: Partial<typeof form>) => { setForm((f) => ({ ...f, ...changes })); setError(""); };
 
@@ -176,7 +185,7 @@ function Details({ movie, request, onBack }: { movie: Movie; request: LogRequest
       </header>
 
       {seasons !== null && needsUpdate && <p className="ct-error">Episodes need a one-time database update first.</p>}
-      {seasons !== null && !viewing && synced && <EpisodePicker movie={movie} seasons={seasons} value={episodes} onChange={(list) => { setEpisodes(list); setError(""); }} />}
+      {seasons !== null && !viewing && synced && <EpisodePicker movie={movie} seasons={seasons} value={episodes} onChange={(list) => { setEpisodes(list); set(follows ? { end: endFrom(form.start, list) } : {}); }} />}
 
       <div className="ct-field">
         <label htmlFor="ct-day">Date</label>
@@ -189,10 +198,10 @@ function Details({ movie, request, onBack }: { movie: Movie; request: LogRequest
       <div className="ct-field">
         <label htmlFor="ct-start">Time</label>
         <div className="ct-inline">
-          <input id="ct-start" className="ct-input" type="time" aria-label="Started at" value={form.start} onChange={(e) => set({ start: e.target.value })} />
+          <input id="ct-start" className="ct-input" type="time" aria-label="Started at" value={form.start} onChange={(e) => set({ start: e.target.value, ...(follows && { end: endFrom(e.target.value, episodes) }) })} />
           <span>to</span>
-          <input className="ct-input" type="time" aria-label="Finished at" value={form.end} onChange={(e) => set({ end: e.target.value })} />
-          <small>{past ? "Ends the next day" : "Leave empty if you don’t remember"}</small>
+          <input className="ct-input" type="time" aria-label="Finished at" value={form.end} onChange={(e) => { setFollows(false); set({ end: e.target.value }); }} />
+          <small>{[follows && form.end && "From the running time", past && "ends the next day"].filter(Boolean).join(", ").replace(/^e/, "E") || "Leave empty if you don’t remember"}</small>
         </div>
       </div>
       <div className="ct-field">

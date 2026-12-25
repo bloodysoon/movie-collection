@@ -412,11 +412,12 @@ export function WatchLogProvider({ library, children }: { library: Library; chil
       const target = episode ?? live.current.episodes.find((e) => e.id === open?.episode_id) ?? (await nextEpisode(movie, lastSeen(movie.id))) ?? (await nextEpisode(movie));
       if (!target) return;
       if (open) await patch(open.id, { ...begin, episode_id: target.id }); else await insert([{ ...blank(movie, target), ...begin }]);
+      void learnMinutes([target]); // to tell when it ends
       return;
     }
     if (open) { await patch(open.id, open.started_on && open.state !== "watching" ? { state: "watching" } : begin); return; }
     if (await keepGuess(movie, today())) await insert([{ ...blank(movie), ...begin }]);
-  }, [insert, keepGuess, lastSeen, nextEpisode, patch]);
+  }, [insert, keepGuess, lastSeen, learnMinutes, nextEpisode, patch]);
 
   /** After an episode the next one is waiting; after the last the series is done. */
   const moveOn = useCallback(async (movie: Movie, last: Episode) => {

@@ -39,6 +39,8 @@ export const clock = (minutes: number) => {
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 };
 export const nowClock = () => { const now = new Date(); return `${pad(now.getHours())}:${pad(now.getMinutes())}`; };
+/** Minutes since 1970 on the local clock. */
+export const thisMinute = () => dayNumber(today()) * 1440 + minutesOfDay(nowClock())!;
 export const span = (minutes: number) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ""}`);
 
 /** "Fri, 25 December 2026" */

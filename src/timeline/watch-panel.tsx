@@ -7,6 +7,7 @@ import { count, known } from "./history";
 import { Icon } from "./icons";
 import { useWatchLog } from "./log";
 import { useSeason } from "./log-sheet";
+import { useEnding } from "./now";
 import { openLog, openViewing, spotOf } from "./sheets";
 import { STATUS_NAMES, type Viewing } from "./types";
 import { ActionMenu, cx, Score, Select, type Action } from "./ui";
@@ -20,7 +21,7 @@ const useMine = (movie: Movie) => {
 /** On a film's own page: where you are with it, and what to do next. */
 export function WatchStatus({ movie, menu = true, children }: { movie: Movie; menu?: boolean; children?: ReactNode }) {
   const { statusOf, seasonsOf, active, start, complete, watched, pause, plan, ready } = useWatchLog();
-  const status = statusOf(movie), seasons = seasonsOf(movie.id), now = active.find((a) => a.movie.id === movie.id), mine = useMine(movie);
+  const status = statusOf(movie), seasons = seasonsOf(movie.id), now = active.find((a) => a.movie.id === movie.id), mine = useMine(movie), ending = useEnding(now);
   if (!ready) return <section className="ct ct-watch" aria-busy="true" />;
 
   const began = now && minutesOfDay(now.entry.started_at), waiting = now && now.entry.started_on === null;
@@ -35,7 +36,7 @@ export function WatchStatus({ movie, menu = true, children }: { movie: Movie; me
     <section className="ct ct-watch" aria-label="Status">
       <div>
           <h2 className={cx((status === "watching" || status === "rewatching") && "is-on")}>{waiting ? "Up next" : STATUS_NAMES[status]}</h2>
-          {now && <p>{[episode, !waiting && `started ${formatDay(now.entry.started_on!)}${began == null ? "" : `, ${clock(began)}`}`].filter(Boolean).join(", ")}</p>}
+          {now && <p>{[episode, !waiting && `started ${formatDay(now.entry.started_on!)}${began == null ? "" : `, ${clock(began)}`}`, ending && `${ending.over ? "was due to end" : "ends"} ${ending.at}`].filter(Boolean).join(", ")}</p>}
           {!now && status === "planned" && <p>On your Watchlist</p>}
       </div>
       <div className="ct-acts">

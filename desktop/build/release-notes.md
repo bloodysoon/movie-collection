@@ -1,3 +1,2 @@
-- Dashboard: a wall of your real posters instead of the blurred strips
-- Dashboard: films and series are counted separately; switch between All, Films and Series
-- Episodes now count towards your hours, days and streaks
+- Press Start and see when the film or episode ends, worked out from its running time
+- Logging a viewing: enter the start and the end fills in by itself

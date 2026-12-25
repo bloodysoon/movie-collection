@@ -14,6 +14,14 @@ export function runtimeOf(movie: Movie) {
   return h * 60 + m;
 }
 
+/** When something started ends by its running time. Nothing once that is half a day ago: it was put aside. */
+export function endingOf(entry: Pick<Entry, "started_on" | "started_at">, minutes: number, now: number) {
+  const began = minutesOfDay(entry.started_at);
+  if (!entry.started_on || began === null || !minutes) return null;
+  const end = dayNumber(entry.started_on) * 1440 + began + minutes;
+  return now - end > 720 ? null : { at: clock(end), over: now >= end };
+}
+
 /** Order of finishing; what has no time comes after what has. */
 const byTime = (a: Entry, b: Entry) =>
   a.finished_on!.localeCompare(b.finished_on!) || (a.finished_at ?? a.started_at ?? "99").localeCompare(b.finished_at ?? b.started_at ?? "99") || Math.abs(a.id) - Math.abs(b.id);
