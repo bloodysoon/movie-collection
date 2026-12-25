@@ -1,3 +1,4 @@
+- Series: episodes show up right away, no database update needed
 - Your library now lives on this computer: it opens without internet or an account, with daily backups and copies you can restore
 - Log any film or series, even one that isn’t in your collection: it is found on IMDb and added for you
 - Update checks say plainly when nothing has been published yet

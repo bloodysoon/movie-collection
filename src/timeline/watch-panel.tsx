@@ -61,12 +61,13 @@ export function WatchTimes({ movie, title }: { movie: Movie; title?: string }) {
 
 /** Seasons and episodes. Nothing for a film. */
 export function WatchEpisodes({ movie }: { movie: Movie }) {
-  const { seasonsOf, active, synced, openSetup } = useWatchLog(), seasons = seasonsOf(movie.id), mine = useMine(movie);
+  const { seasonsOf, active, synced, needsUpdate, openSetup } = useWatchLog(), seasons = seasonsOf(movie.id), mine = useMine(movie);
   if (seasons === null) return null;
   return (
     <section className="ct ct-watched" aria-label="Episodes">
       <h2>Episodes</h2>
       {synced ? <Episodes movie={movie} seasons={seasons} mine={mine} upNext={active.find((a) => a.movie.id === movie.id)?.episode?.season} />
+        : !needsUpdate ? <p className="ct-hint">Loading episodes…</p>
         : <p className="ct-hint">Episodes appear here after a one-time database update.{openSetup && <button type="button" className="ct-link" onClick={openSetup}>How to update</button>}</p>}
     </section>
   );

@@ -5,13 +5,12 @@ import { go } from "~/state/nav";
 import { openSpotlight, toast } from "~/state/ui";
 
 const openMovie: Library["openMovie"] = (movie) => go({ page: "movie", id: movie.id });
-const openSetup = () => go({ page: "settings" });
 const addTitle = (query?: string) => openSpotlight(undefined, query);
 
 /** The watch log is shared with the website; this connects it to the app around it. */
 export function TimelineProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const { movies, loading, update, add } = useLibrary();
-  const library = useMemo<Library>(() => ({ userId, movies, loading, updateMovie: update, notify: toast, openMovie, addTitle, openSetup,
+  const library = useMemo<Library>(() => ({ userId, movies, loading, updateMovie: update, notify: toast, openMovie, addTitle, selfContained: true,
     addMovie: async (data) => {
       const { movie, error } = await add(data, null);
       if (error) toast(error, "error");

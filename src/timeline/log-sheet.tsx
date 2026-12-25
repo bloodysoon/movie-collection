@@ -135,7 +135,7 @@ function Picker({ day, onPick }: { day?: string; onPick: (movie: Movie) => void 
 
 function Details({ movie, request, onBack }: { movie: Movie; request: LogRequest; onBack?: () => void }) {
   const { viewing, draft } = request;
-  const { save, seasonsOf, statusOf, viewings, active, synced } = useWatchLog();
+  const { save, seasonsOf, statusOf, viewings, active, synced, needsUpdate } = useWatchLog();
   const now = today(), seasons = seasonsOf(movie.id), open = viewing ? undefined : active.find((a) => a.movie.id === movie.id);
   const time = (minutes: number | null) => (minutes === null ? "" : `${String(Math.floor((minutes % 1440) / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
   const [form, setForm] = useState<Omit<ViewingForm, "movie" | "episodes">>(() => draft ?? {
@@ -143,7 +143,7 @@ function Details({ movie, request, onBack }: { movie: Movie; request: LogRequest
     again: viewing?.again ?? false, replacesGuess: viewing !== undefined && viewing.entryId === undefined,
   });
   const [episodes, setEpisodes] = useState<Episode[]>(draft?.episodes ?? (viewing?.episode ? [viewing.episode] : request.episodes ?? []));
-  const [error, setError] = useState(draft ? "That didn’t save. Check your connection and try again." : "");
+  const [error, setError] = useState(draft ? "That didn’t save. Try again." : "");
   const set = (changes: Partial<typeof form>) => { setForm((f) => ({ ...f, ...changes })); setError(""); };
 
   // The log knows about earlier viewings by itself; this is for the ones before it existed.
@@ -175,7 +175,7 @@ function Details({ movie, request, onBack }: { movie: Movie; request: LogRequest
         </div>
       </header>
 
-      {seasons !== null && !synced && <p className="ct-error">Episodes need a one-time database update first.</p>}
+      {seasons !== null && needsUpdate && <p className="ct-error">Episodes need a one-time database update first.</p>}
       {seasons !== null && !viewing && synced && <EpisodePicker movie={movie} seasons={seasons} value={episodes} onChange={(list) => { setEpisodes(list); setError(""); }} />}
 
       <div className="ct-field">

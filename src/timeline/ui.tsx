@@ -23,7 +23,7 @@ export function Dialog({ open, onClose, label, className, children }: { open: bo
     if (!open && dialog.open) dialog.close();
   }, [open]);
   return (
-    <dialog ref={ref} className={cx("ct ct-dialog", className)} aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }} onClose={() => { if (open) onClose(); }}
+    <dialog ref={ref} className={cx("ct ct-dialog", className)} aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }} onClose={() => { if (open && !ref.current?.open) onClose(); /* not if it was opened again meanwhile */ }}
       onKeyDown={(e) => { if (e.key === "Escape") e.stopPropagation(); }}
       onPointerDown={(e) => { pressed.current = e.target === e.currentTarget; }} onClick={(e) => { if (pressed.current && e.target === e.currentTarget) onClose(); }}>
       <div className="ct-card">

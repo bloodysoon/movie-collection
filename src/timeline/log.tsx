@@ -24,6 +24,8 @@ export interface Library {
   addTitle: (query?: string) => void;
   /** Where to read how the database is updated, if there is such a place. */
   openSetup?: () => void;
+  /** The database belongs to the app itself, so it always has a place for the log. */
+  selfContained?: boolean;
 }
 
 export interface ViewingForm {
@@ -69,6 +71,8 @@ interface WatchLog extends Pick<Library, "movies" | "openMovie" | "addTitle" | "
 
   /** False while the server has no place for the log and it lives on this device. */
   synced: boolean;
+  /** Someone has to update the database by hand before series and sync work. */
+  needsUpdate: boolean;
   /** The last attempt to reach the server failed. */
   offline: boolean;
   refresh: () => Promise<void>;
@@ -511,12 +515,12 @@ export function WatchLogProvider({ library, children }: { library: Library; chil
     return { status, active, seenEpisodes };
   }, [movies, entries, known]);
 
-  const { openMovie, addTitle, openSetup } = library;
+  const { openMovie, addTitle, openSetup } = library, needsUpdate = !synced && !library.selfContained;
   const value = useMemo<WatchLog>(() => ({
     movies, openMovie, addTitle, openSetup, ready: ready && !loading, viewings, active: states.active, seenEpisodes: states.seenEpisodes,
     statusOf: (movie) => states.status.get(movie.id) ?? (movie.status === "watched" ? "completed" : "planned"),
-    seasonsOf: (id) => series.get(id) ?? null, episodesOf, loadSeason, registerSeries, adopt, start, complete, watched, pause, plan, save, forget, synced, offline, refresh,
-  }), [movies, openMovie, addTitle, openSetup, ready, loading, viewings, states, series, episodesOf, loadSeason, registerSeries, adopt, start, complete, watched, pause, plan, save, forget, synced, offline, refresh]);
+    seasonsOf: (id) => series.get(id) ?? null, episodesOf, loadSeason, registerSeries, adopt, start, complete, watched, pause, plan, save, forget, synced, needsUpdate, offline, refresh,
+  }), [movies, openMovie, addTitle, openSetup, ready, loading, viewings, states, series, episodesOf, loadSeason, registerSeries, adopt, start, complete, watched, pause, plan, save, forget, synced, needsUpdate, offline, refresh]);
 
   return <Context value={value}>{children}</Context>;
 }

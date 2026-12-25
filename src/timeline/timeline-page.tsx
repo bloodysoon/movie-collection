@@ -25,7 +25,7 @@ const filter = (changes: Partial<Filters>) => view.set({ ...view.get(), filters:
 const clear = () => view.set({ ...view.get(), filters: NO_FILTERS });
 
 export function TimelinePage() {
-  const { ready, viewings, movies, statusOf, synced, offline, refresh, openSetup } = useWatchLog();
+  const { ready, viewings, movies, statusOf, needsUpdate, offline, refresh, openSetup } = useWatchLog();
   const { mode, filters } = view.use();
 
   // Typing stays quick however long the history is.
@@ -79,7 +79,7 @@ export function TimelinePage() {
       </div>
 
       {ready && offline && <Notice action={<button type="button" className="ct-btn" onClick={() => void refresh()}>Try again</button>}>Can’t reach the server. This is your history as this device last saw it.</Notice>}
-      {ready && !offline && !synced && <Notice action={openSetup && <button type="button" className="ct-btn" onClick={openSetup}>How to turn on sync</button>}>Your history is kept on this device only. Sync and series need a one-time database update.</Notice>}
+      {ready && !offline && needsUpdate && <Notice action={openSetup && <button type="button" className="ct-btn" onClick={openSetup}>How to turn on sync</button>}>Your history is kept on this device only. Sync and series need a one-time database update.</Notice>}
 
       <NowWatching />
 
