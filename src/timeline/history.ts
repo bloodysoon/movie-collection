@@ -1,5 +1,5 @@
 import type { Movie } from "@/types/movie";
-import { clock, dayNumber, dayOf, fromNumber, minutesOfDay, span, today, toDay, type Day } from "./dates";
+import { addDays, clock, dayNumber, dayOf, fromNumber, minutesOfDay, span, today, toDay, type Day } from "./dates";
 import { franchiseOf } from "./franchises";
 import type { Entry, Episode, Item, Status, Viewing } from "./types";
 
@@ -22,6 +22,22 @@ export function endingOf(entry: Pick<Entry, "started_on" | "started_at">, minute
   return now - end > 720 ? null : { at: clock(end), over: now >= end };
 }
 
+/** Episodes one after another, each taking its share of the time between start and end. */
+export function inARow(day: Day, start: string, end: string, lengths: number[]): Array<Pick<Entry, "started_on" | "started_at" | "finished_on" | "finished_at">> {
+  const from = minutesOfDay(start), to = minutesOfDay(end);
+  if (from === null || to === null) return lengths.map((_, i) => {
+    const begins = from !== null && i === 0, ends = to !== null && i === lengths.length - 1;
+    return { started_on: begins ? day : null, started_at: begins ? start : null, finished_on: day, finished_at: ends ? end : null };
+  });
+  const parts = lengths.every(Boolean) ? lengths : lengths.map(() => 1), total = parts.reduce((a, b) => a + b, 0), room = to < from ? to + 1440 - from : to - from;
+  const on = (minute: number) => addDays(day, Math.floor(minute / 1440));
+  let passed = 0;
+  return parts.map((part) => {
+    const a = from + Math.round((room * passed) / total), b = from + Math.round((room * (passed += part)) / total);
+    return { started_on: on(a), started_at: clock(a), finished_on: on(b), finished_at: clock(b) };
+  });
+}
+
 /** Order of finishing; what has no time comes after what has. */
 const byTime = (a: Entry, b: Entry) =>
   a.finished_on!.localeCompare(b.finished_on!) || (a.finished_at ?? a.started_at ?? "99").localeCompare(b.finished_at ?? b.started_at ?? "99") || Math.abs(a.id) - Math.abs(b.id);
@@ -32,6 +48,8 @@ export function buildViewings(movies: Movie[], entries: Entry[], episodes: Map<n
   const times = new Map<string, number>();
   const seen = new Set<number>();
   const viewings: Viewing[] = [];
+  /** By series and minute: the evening whose episode ended just then. */
+  const ended = new Map<string, Day>();
 
   for (const e of entries.filter((x) => x.state === "completed" && x.finished_on && byId.has(x.movie_id)).sort(byTime)) {
     const movie = byId.get(e.movie_id)!;
@@ -49,6 +67,15 @@ export function buildViewings(movies: Movie[], entries: Entry[], episodes: Map<n
     if (gap === 0) start = began;
     else if (gap === 1 && began !== null && end !== null && end + 1440 - began < 720) { day = e.started_on!; start = began; end += 1440; }
     if (start !== null && end !== null && end < start) end = null;
+    if (episode) {
+      // So does the next episode, if it began the moment the last one ended.
+      const evening = start === null ? undefined : ended.get(`${movie.id}:${dayNumber(day) * 1440 + start}`);
+      if (evening && evening < day) {
+        const late = (dayNumber(day) - dayNumber(evening)) * 1440;
+        day = evening; start! += late; if (end !== null) end += late;
+      }
+      if (end !== null) ended.set(`${movie.id}:${dayNumber(day) * 1440 + end}`, day);
+    }
 
     viewings.push({
       key: `v${e.id}`, movie, episode, day, startedOn: e.started_on, start, end,

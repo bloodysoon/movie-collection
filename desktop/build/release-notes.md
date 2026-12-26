@@ -1,2 +1,4 @@
-- Press Start and see when the film or episode ends, worked out from its running time
-- Logging a viewing: enter the start and the end fills in by itself
+- Change the date and time of a whole group of episodes at once: open the group and press Edit time for all
+- Episodes logged together each get their own time, one after another
+- Move the start of a viewing and its end moves along
+- Episodes that run past midnight stay together in one evening

@@ -1,7 +1,7 @@
 {
   "name": "movie-collection-desktop",
   "productName": "Movie Collection",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "Your personal cinema archive",
   "author": "Sergiu",
   "private": true,

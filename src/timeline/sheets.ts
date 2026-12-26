@@ -13,6 +13,9 @@ export interface LogRequest {
   episodes?: Episode[];
   /** Change this one instead of adding another. */
   viewing?: Viewing;
+  /** Or move all of these at once. */
+  group?: Viewing[];
+  moved?: { day: Day; start: string; end: string };
   /** What was typed before saving failed. */
   draft?: ViewingForm;
 }

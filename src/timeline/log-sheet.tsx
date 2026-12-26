@@ -3,19 +3,19 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { getMovieDetails, mapOMDBToMovieFormData, searchMovies, type OMDBMovie } from "@/lib/omdb";
 import type { Movie } from "@/types/movie";
-import { addDays, clock, formatDay, minutesOfDay, today } from "./dates";
-import { runs, runtimeOf } from "./history";
+import { addDays, clock, dayOf, formatDay, minutesOfDay, today } from "./dates";
+import { inARow, runs, runtimeOf, toItems } from "./history";
 import { Icon } from "./icons";
 import { asNew, isNew, useWatchLog, type ViewingForm } from "./log";
 import { closeLog, logSheet, openLog, type LogRequest } from "./sheets";
-import { STATUS_NAMES, type Episode } from "./types";
+import { STATUS_NAMES, type Episode, type Viewing } from "./types";
 import { cx, Dialog, Poster, RatingPicker, Select } from "./ui";
 
 /** Add a viewing, or change one. */
 export function LogSheet() {
   const { open, n, request } = logSheet.use();
   return (
-    <Dialog open={open} onClose={closeLog} className="is-form" label={request.viewing ? "Edit viewing" : "Log a viewing"}>
+    <Dialog open={open} onClose={closeLog} className="is-form" label={request.group ? "Edit episodes" : request.viewing ? "Edit viewing" : "Log a viewing"}>
       {n > 0 && <Content key={n} request={request} />}
     </Dialog>
   );
@@ -25,6 +25,7 @@ function Content({ request }: { request: LogRequest }) {
   const { movies } = useWatchLog();
   const [picked, setPicked] = useState<Movie | null>(null);
   const chosen = request.movie ?? picked, movie = chosen && (movies.find((m) => (isNew(chosen) ? !!m.imdb_id && m.imdb_id === chosen.imdb_id : m.id === chosen.id)) ?? chosen);
+  if (movie && request.group) return <Group movie={movie} group={request.group} moved={request.moved} />;
   return movie ? <Details movie={movie} request={request} onBack={request.movie ? undefined : () => setPicked(null)} /> : <Picker day={request.day} onPick={setPicked} />;
 }
 
@@ -133,25 +134,97 @@ function Picker({ day, onPick }: { day?: string; onPick: (movie: Movie) => void 
 
 /* ── When, and how it was ── */
 
+interface When { day: string; start: string; end: string }
+const time = (minutes: number | null) => (minutes === null ? "" : clock(minutes));
+const endFrom = (start: string, length: number) => (start && length ? clock(minutesOfDay(start)! + length) : "");
+/** All running times together. 0 if one is unknown, or if it takes a day or more. */
+const total = (lengths: number[]) => { const sum = lengths.reduce((a, b) => a + b, 0); return lengths.every(Boolean) && sum < 1440 ? sum : 0; };
+/** How long it took by the clock, if both times were written down. */
+const between = (start: number | null, end: number | null) => (start === null || end === null ? 0 : Math.min(end - start, 1439));
+const dayProblem = (day: string) => (!day ? "Choose the day you watched it." : day > today() ? "That day hasn’t happened yet." : "");
+
+/** Date and time. The end follows the start until you set it yourself: by the time it took before, or by the running time. */
+function WhenFields({ value, running, took, follows, onChange }: { value: When; running: number; took: number; follows: boolean; onChange: (changes: Partial<When>, own?: boolean) => void }) {
+  const now = today(), yesterday = addDays(now, -1), past = value.start && value.end && value.end < value.start;
+  return (
+    <>
+      <div className="ct-field">
+        <label htmlFor="ct-day">Date</label>
+        <div className="ct-inline">
+          <input id="ct-day" className="ct-input" type="date" max={now} value={value.day} onChange={(e) => onChange({ day: e.target.value })} />
+          <button type="button" className="ct-btn" aria-pressed={value.day === now} onClick={() => onChange({ day: now })}>Today</button>
+          <button type="button" className="ct-btn" aria-pressed={value.day === yesterday} onClick={() => onChange({ day: yesterday })}>Yesterday</button>
+        </div>
+      </div>
+      <div className="ct-field">
+        <label htmlFor="ct-start">Time</label>
+        <div className="ct-inline">
+          <input id="ct-start" className="ct-input" type="time" aria-label="Started at" value={value.start} onChange={(e) => onChange({ start: e.target.value, ...(follows && { end: endFrom(e.target.value, took || running) }) })} />
+          <span>to</span>
+          <input className="ct-input" type="time" aria-label="Finished at" value={value.end} onChange={(e) => onChange({ end: e.target.value }, true)} />
+          <small>{[follows && value.end && value.end === endFrom(value.start, running) && "From the running time", past && "ends the next day"].filter(Boolean).join(", ").replace(/^e/, "E") || "Leave empty if you don’t remember"}</small>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Date and time of all episodes seen in one go. Their ratings and notes stay as they are. */
+function Group({ movie, group, moved }: { movie: Movie; group: Viewing[]; moved?: When }) {
+  const { retime } = useWatchLog();
+  const list = useMemo(() => (group.every((v) => v.start !== null) ? group : [...group].sort((a, b) => a.episode!.number - b.episode!.number)), [group]);
+  const lengths = list.map((v) => v.minutes), numbers = list.map((v) => v.episode!.number);
+  const [before] = useState(() => { const { d, start, end } = toItems(group)[0]; return { day: dayOf(d), start: time(start), end: time(end), took: between(start, end) }; });
+  const [when, setWhen] = useState<When>(moved ?? { day: before.day, start: before.start, end: before.end });
+  const [follows, setFollows] = useState(!when.end || when.end === endFrom(when.start, before.took || total(lengths)));
+  const [error, setError] = useState(moved ? "That didn’t save. Try again." : "");
+  const same = when.start === before.start && when.end === before.end;
+  const plan = !same && when.start && when.end && when.day ? inARow(when.day, when.start, when.end, lengths) : null;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const problem = dayProblem(when.day);
+    if (problem) { setError(problem); return; }
+    closeLog();
+    if (same && when.day === before.day) return;
+    void retime(list, when.day, same ? null : when).then((ok) => { if (!ok && !logSheet.get().open) openLog({ movie, group, moved: when }); });
+  };
+  return (
+    <form className="ct-form" noValidate onSubmit={submit}>
+      <header>
+        <Poster src={movie.poster} title={movie.title} width={76} />
+        <div>
+          <h2>Edit {list.length} episodes</h2>
+          <p>{movie.title} · Season {list[0].episode!.season}, episodes {runs([...numbers].sort((a, b) => a - b))}</p>
+        </div>
+      </header>
+      <WhenFields value={when} running={total(lengths)} took={before.took} follows={follows} onChange={(changes, own) => { if (own) setFollows(false); setWhen((w) => ({ ...w, ...changes })); setError(""); }} />
+      {plan && (
+        <div className="ct-field">
+          <span>Episodes</span>
+          <ol className="ct-plan">{plan.map((p, i) => <li key={list[i].key}><b>{numbers[i]}</b>{p.started_at}</li>)}</ol>
+        </div>
+      )}
+      {error && <p className="ct-error" role="alert">{error}</p>}
+      <footer><button type="submit" className="ct-btn is-main">Save</button></footer>
+    </form>
+  );
+}
+
 function Details({ movie, request, onBack }: { movie: Movie; request: LogRequest; onBack?: () => void }) {
   const { viewing, draft } = request;
   const { save, seasonsOf, statusOf, viewings, active, synced, needsUpdate } = useWatchLog();
   const now = today(), seasons = seasonsOf(movie.id), open = viewing ? undefined : active.find((a) => a.movie.id === movie.id);
-  const time = (minutes: number | null) => (minutes === null ? "" : clock(minutes));
-  /** The end by the running time of everything chosen. */
-  const endFrom = (start: string, list: Episode[]) => {
-    const from = minutesOfDay(start), usual = runtimeOf(movie), length = seasons === null ? usual : list.reduce((sum, e) => sum + (e.minutes ?? usual), 0);
-    return from === null || !length ? "" : clock(from + length);
-  };
+  const running = (list: Episode[]) => total(seasons === null ? [runtimeOf(movie)] : list.map((e) => e.minutes ?? runtimeOf(movie)));
+  const took = viewing ? between(viewing.start, viewing.end) : 0;
   const [episodes, setEpisodes] = useState<Episode[]>(draft?.episodes ?? (viewing?.episode ? [viewing.episode] : request.episodes ?? []));
   // Pressing Start today already told when it began.
   const pressed = open?.entry.started_on === now && (request.day ?? now) === now && open.episode?.id === episodes[0]?.id ? time(minutesOfDay(open?.entry.started_at)) : "";
   const [form, setForm] = useState<Omit<ViewingForm, "movie" | "episodes">>(() => draft ?? {
-    id: viewing?.entryId, day: viewing?.day ?? request.day ?? now, start: viewing ? time(viewing.start) : pressed, end: viewing ? time(viewing.end) : endFrom(pressed, episodes), rating: viewing?.rating ?? null, note: viewing?.note ?? "",
+    id: viewing?.entryId, day: viewing ? addDays(viewing.day, Math.floor((viewing.start ?? 0) / 1440)) : request.day ?? now, start: viewing ? time(viewing.start) : pressed, end: viewing ? time(viewing.end) : endFrom(pressed, running(episodes)), rating: viewing?.rating ?? null, note: viewing?.note ?? "",
     again: viewing?.again ?? false, replacesGuess: viewing !== undefined && viewing.entryId === undefined,
   });
-  // The end follows the start until you set it yourself.
-  const [follows, setFollows] = useState(!draft?.end && (!viewing || viewing.end === null));
+  const [follows, setFollows] = useState(!form.end || form.end === endFrom(form.start, took || running(episodes)));
   const [error, setError] = useState(draft ? "That didn’t save. Try again." : "");
   const set = (changes: Partial<typeof form>) => { setForm((f) => ({ ...f, ...changes })); setError(""); };
 
@@ -162,15 +235,14 @@ function Details({ movie, request, onBack }: { movie: Movie; request: LogRequest
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (seasons !== null && !episodes.length) { setError("Choose at least one episode."); return; }
-    if (!form.day) { setError("Choose the day you watched it."); return; }
-    if (form.day > now) { setError("That day hasn’t happened yet."); return; }
+    const problem = dayProblem(form.day);
+    if (problem) { setError(problem); return; }
     const values: ViewingForm = { ...form, movie, episodes: seasons === null ? undefined : episodes, again: form.again && (!repeat || viewing?.again === true) };
     closeLog();
     // Nothing you typed is lost if the server refuses.
     void save(values).then((ok) => { if (!ok && !logSheet.get().open) openLog({ ...request, movie, draft: values }); });
   };
 
-  const yesterday = addDays(now, -1), past = form.start && form.end && form.end < form.start;
   return (
     <form className="ct-form" noValidate onSubmit={submit}>
       <header>
@@ -185,25 +257,9 @@ function Details({ movie, request, onBack }: { movie: Movie; request: LogRequest
       </header>
 
       {seasons !== null && needsUpdate && <p className="ct-error">Episodes need a one-time database update first.</p>}
-      {seasons !== null && !viewing && synced && <EpisodePicker movie={movie} seasons={seasons} value={episodes} onChange={(list) => { setEpisodes(list); set(follows ? { end: endFrom(form.start, list) } : {}); }} />}
+      {seasons !== null && !viewing && synced && <EpisodePicker movie={movie} seasons={seasons} value={episodes} onChange={(list) => { setEpisodes(list); set(follows ? { end: endFrom(form.start, running(list)) } : {}); }} />}
 
-      <div className="ct-field">
-        <label htmlFor="ct-day">Date</label>
-        <div className="ct-inline">
-          <input id="ct-day" className="ct-input" type="date" max={now} value={form.day} onChange={(e) => set({ day: e.target.value })} />
-          <button type="button" className="ct-btn" aria-pressed={form.day === now} onClick={() => set({ day: now })}>Today</button>
-          <button type="button" className="ct-btn" aria-pressed={form.day === yesterday} onClick={() => set({ day: yesterday })}>Yesterday</button>
-        </div>
-      </div>
-      <div className="ct-field">
-        <label htmlFor="ct-start">Time</label>
-        <div className="ct-inline">
-          <input id="ct-start" className="ct-input" type="time" aria-label="Started at" value={form.start} onChange={(e) => set({ start: e.target.value, ...(follows && { end: endFrom(e.target.value, episodes) }) })} />
-          <span>to</span>
-          <input className="ct-input" type="time" aria-label="Finished at" value={form.end} onChange={(e) => { setFollows(false); set({ end: e.target.value }); }} />
-          <small>{[follows && form.end && "From the running time", past && "ends the next day"].filter(Boolean).join(", ").replace(/^e/, "E") || "Leave empty if you don’t remember"}</small>
-        </div>
-      </div>
+      <WhenFields value={form} running={running(episodes)} took={took} follows={follows} onChange={(changes, own) => { if (own) setFollows(false); set(changes); }} />
       <div className="ct-field">
         <span>Rating</span>
         <RatingPicker value={form.rating} onChange={(rating) => set({ rating })} />

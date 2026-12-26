@@ -90,6 +90,7 @@ function Details({ spot }: { spot: Spotted }) {
           </div>
         ) : (
           <div className={cx("ct-acts")}>
+            {!single && <button type="button" className="ct-btn is-main" onClick={() => { closeViewing(); openLog({ movie, group: item.viewings }); }}><Icon name="edit" />Edit time for all</button>}
             {single && <button type="button" className="ct-btn is-main" onClick={() => edit(single)}><Icon name="edit" />{item.guess ? "Set the date" : "Edit"}</button>}
             <button type="button" className="ct-btn" onClick={() => { closeViewing(); openMovie(movie); }}>Open {item.eps ? "series" : "film"}</button>
             {ids.length > 0 && <button type="button" className="ct-btn" onClick={() => setAsking(true)}><Icon name="trash" />Remove</button>}

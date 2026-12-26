@@ -260,7 +260,7 @@ exports.openLibrary = (folder) => {
     const at = now(), full = { ...row };
     if (table === "movies" || table === "watch_log") { full.created_at ??= at; full.updated_at ??= at; }
     const columns = Object.keys(full).filter((column) => full[column] !== undefined).map((column) => known(table, column));
-    const update = conflict && ` ON CONFLICT (${conflict.map((c) => known(table, c)).join(", ")}) DO UPDATE SET ${columns.map((c) => `${c} = excluded.${c}`).join(", ")}`;
+    const update = conflict && ` ON CONFLICT (${conflict.map((c) => known(table, c)).join(", ")}) DO UPDATE SET ${columns.filter((c) => c !== "created_at").map((c) => `${c} = excluded.${c}`).join(", ")}`;
     return one(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${list(columns)})${update || ""} RETURNING *`, ...columns.map((c) => store(full[c])));
   };
 

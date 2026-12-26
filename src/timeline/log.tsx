@@ -4,9 +4,9 @@ import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, u
 import { getEpisodeMinutes, getSeason } from "@/lib/omdb";
 import { supabase } from "@/lib/supabase";
 import type { Movie, MovieFormData } from "@/types/movie";
-import { addDays, nowClock, today, type Day } from "./dates";
+import { addDays, dayNumber, nowClock, today, type Day } from "./dates";
 import { EMPTY, readCache, writeCache } from "./cache";
-import { buildViewings, guessFrom } from "./history";
+import { buildViewings, guessFrom, inARow, runtimeOf } from "./history";
 import type { Active, Entry, Episode, Status, Viewing } from "./types";
 
 /** What the app or the website around it provides. */
@@ -67,6 +67,8 @@ interface WatchLog extends Pick<Library, "movies" | "openMovie" | "addTitle" | "
   pause: (movie: Movie, state: "on_hold" | "dropped") => Promise<void>;
   plan: (movie: Movie) => Promise<void>;
   save: (form: ViewingForm) => Promise<boolean>;
+  /** Moves several viewings together, in the order given. Without times each keeps its own and only the day changes. */
+  retime: (list: Viewing[], day: Day, times: { start: string; end: string } | null) => Promise<boolean>;
   forget: (entryIds: number[]) => Promise<boolean>;
 
   /** False while the server has no place for the log and it lives on this device. */
@@ -294,6 +296,22 @@ export function WatchLogProvider({ library, children }: { library: Library; chil
     return fail(error, old.movie_id);
   }, [change, fail, userId]);
 
+  const retime = useCallback<WatchLog["retime"]>(async (list, day, times) => {
+    const ids = await Promise.all(list.map((v) => sending.current.get(v.entryId!) ?? v.entryId!));
+    const old = ids.flatMap((id) => live.current.entries.find((e) => e.id === id) ?? []);
+    if (!old.length || old.length < list.length) return fail("Some of the viewings are gone", list[0].movie.id);
+    const move = dayNumber(day) - dayNumber(list[0].day), rows = times && inARow(day, times.start, times.end, list.map((v) => v.minutes));
+    const next = new Map(old.map((e, i) => [e.id, { ...e, ...(rows ? rows[i] : { started_on: e.started_on && addDays(e.started_on, move), finished_on: addDays(e.finished_on!, move) }) }]));
+    change((all) => all.map((e) => next.get(e.id) ?? e));
+    const remote = [...next.values()].filter((e) => !e.local);
+    if (!remote.length) return true;
+    // In one request, so it is all of them or none
+    const { data, error } = await supabase.from("watch_log").upsert(remote.map((e) => ({ id: e.id, user_id: userId, ...draftOf(e) }))).select(FIELDS);
+    const result = new Map((error ? old : (data as unknown as Entry[])).map((e) => [e.id, e]));
+    change((all) => all.map((e) => result.get(e.id) ?? e));
+    return error ? fail(error, old[0].movie_id) : true;
+  }, [change, fail, userId]);
+
   const forget = useCallback(async (ids: number[]) => {
     const real = (await Promise.all(ids.map((id) => sending.current.get(id) ?? id))).filter((id) => id !== null);
     const gone = live.current.entries.filter((e) => real.includes(e.id));
@@ -467,8 +485,8 @@ export function WatchLogProvider({ library, children }: { library: Library; chil
     if (!movie) return false;
     // Past midnight, if it ended before it began
     const finished = from && to && to < from ? addDays(day, 1) : day;
-    const row = (episode?: Episode, first = true, final = true): Draft => ({
-      ...blank(movie, episode), started_on: from && first ? day : null, started_at: (first && from) || null, finished_on: finished, finished_at: (final && to) || null,
+    const row = (episode?: Episode): Draft => ({
+      ...blank(movie, episode), started_on: from ? day : null, started_at: from || null, finished_on: finished, finished_at: to || null,
       rating, note: note.trim() || null, rewatch: again || null,
     });
     let ok: boolean;
@@ -481,8 +499,8 @@ export function WatchLogProvider({ library, children }: { library: Library; chil
       if (!from && old?.started_on && old.started_on < day) Object.assign(changes, { started_on: old.started_on, started_at: old.started_at });
       ok = await patch(id, changes);
     } else if (list?.length) {
-      const sorted = [...list].sort(byNumber);
-      ok = await insert(sorted.map((e, i) => row(e, i === 0, i === sorted.length - 1)));
+      const sorted = [...list].sort(byNumber), when = inARow(day, from, to, sorted.map((e) => e.minutes ?? runtimeOf(movie)));
+      ok = await insert(sorted.map((e, i) => ({ ...row(e), ...when[i] })));
       if (ok) { const open = openEntry(movie.id); if (open && sorted.some((e) => e.id === open.episode_id)) await moveOn(movie, sorted.at(-1)!); }
     } else {
       const open = openEntry(movie.id);
@@ -520,8 +538,8 @@ export function WatchLogProvider({ library, children }: { library: Library; chil
   const value = useMemo<WatchLog>(() => ({
     movies, openMovie, addTitle, openSetup, ready: ready && !loading, viewings, active: states.active, seenEpisodes: states.seenEpisodes,
     statusOf: (movie) => states.status.get(movie.id) ?? (movie.status === "watched" ? "completed" : "planned"),
-    seasonsOf: (id) => series.get(id) ?? null, episodesOf, loadSeason, registerSeries, adopt, start, complete, watched, pause, plan, save, forget, synced, needsUpdate, offline, refresh,
-  }), [movies, openMovie, addTitle, openSetup, ready, loading, viewings, states, series, episodesOf, loadSeason, registerSeries, adopt, start, complete, watched, pause, plan, save, forget, synced, needsUpdate, offline, refresh]);
+    seasonsOf: (id) => series.get(id) ?? null, episodesOf, loadSeason, registerSeries, adopt, start, complete, watched, pause, plan, save, retime, forget, synced, needsUpdate, offline, refresh,
+  }), [movies, openMovie, addTitle, openSetup, ready, loading, viewings, states, series, episodesOf, loadSeason, registerSeries, adopt, start, complete, watched, pause, plan, save, retime, forget, synced, needsUpdate, offline, refresh]);
 
   return <Context value={value}>{children}</Context>;
 }
